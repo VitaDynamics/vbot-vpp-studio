@@ -1,0 +1,1034 @@
+{
+  "spec_version": "1.0.0",
+  "sdk_package": "vbot_app_sdk",
+  "modules": {
+    "broker": {
+      "classes": {
+        "Robot": {
+          "methods": {
+            "capabilities": "async def capabilities(self, context)",
+            "watch_input": "async def watch_input(self, task_id, context)",
+            "input_state": "async def input_state(self, context)",
+            "speak": "async def speak(self, task_id, text, ctx)",
+            "open_audio": "async def open_audio(self, task_id, samples, ctx)",
+            "cancel_task": "async def cancel_task(self, task_id, ctx)"
+          }
+        },
+        "AudioFocusState": {
+          "fields": [
+            "run_id: str",
+            "session_id: str",
+            "generation: int",
+            "state: str",
+            "reason: str",
+            "error: dict | None",
+            "position_samples: int | None"
+          ]
+        },
+        "AudioSession": {
+          "methods": {
+            "write": "async def write(self, sequence, pcm)",
+            "close": "async def close(self)",
+            "wait_playing": "async def wait_playing(self)",
+            "state": "async def state(self)",
+            "focus_state": "async def focus_state(self)",
+            "watch_focus": "async def watch_focus(self)",
+            "finish": "async def finish(self, sequence)"
+          }
+        }
+      },
+      "functions": {}
+    },
+    "contracts": {
+      "classes": {},
+      "functions": {
+        "tool": "def tool(name, description, properties=None, required=None)"
+      }
+    },
+    "data": {
+      "classes": {
+        "Record": {},
+        "Sample": {
+          "methods": {
+            "validity": "def validity(self)"
+          },
+          "fields": [
+            "value: Record",
+            "metadata: Record"
+          ]
+        },
+        "Frame": {
+          "methods": {
+            "copy": "def copy(self)"
+          }
+        },
+        "ReceiveSession": {
+          "methods": {
+            "state": "async def state(self)",
+            "events": "async def events(self)",
+            "close": "async def close(self)"
+          }
+        },
+        "DeviceData": {
+          "methods": {
+            "diagnostics": "async def diagnostics(self, ctx)",
+            "discover": "async def discover(self, ctx)",
+            "describe": "async def describe(self, capability, ctx)",
+            "get": "async def get(self, capability, ctx, *, max_age_ms=2000, timeout_ms=2000)",
+            "query": "async def query(self, capability, arguments, ctx, *, timeout_ms=2000)",
+            "subscribe": "def subscribe(self, capability, ctx, *, max_hz=None, max_age_ms=2000, delivery=None, transport='uds-events-v1')"
+          }
+        },
+        "Streams": {
+          "methods": {
+            "open": "def open(self, capability, ctx, *, profile=None, transport='uds-binary-v1', max_hz=None)"
+          }
+        }
+      },
+      "functions": {}
+    },
+    "device": {
+      "classes": {
+        "TypedSession": {
+          "methods": {
+            "close": "async def close(self)",
+            "state": "async def state(self)",
+            "events": "def events(self)"
+          }
+        },
+        "StateReader": {
+          "methods": {
+            "get": "async def get(self, ctx: CallContext, *, max_age_ms: int=2000, timeout_ms: int=2000)",
+            "watch": "def watch(self, ctx: CallContext, *, max_hz: float | None=None, max_age_ms: int=2000)"
+          }
+        },
+        "EventReader": {
+          "methods": {
+            "events": "def events(self, ctx: CallContext)"
+          }
+        },
+        "Remote": {},
+        "Input": {},
+        "Vision": {
+          "methods": {
+            "open_bev_map": "def open_bev_map(self, ctx: CallContext, *, max_hz: float | None=None) -> TypedSession[m.BevMapFrame]",
+            "open_depth": "def open_depth(self, ctx: CallContext, *, max_hz: float | None=None) -> TypedSession[m.DepthFrame]"
+          }
+        },
+        "Speech": {},
+        "Calibration": {
+          "methods": {
+            "get": "async def get(self, ctx: CallContext, *, camera: m.Camera=m.Camera.LEFT, max_age_ms: int=2000, timeout_ms: int=2000)"
+          }
+        },
+        "Camera": {
+          "methods": {
+            "capture_jpeg": "async def capture_jpeg(self, ctx: CallContext, *, camera: m.Camera=m.Camera.LEFT, width: int=1280, height: int=720, quality: int=85, timeout_ms: int=2000)",
+            "open_video": "def open_video(self, ctx: CallContext, *, camera: m.Camera=m.Camera.LEFT, profile: str='full')"
+          }
+        },
+        "Microphone": {
+          "methods": {
+            "open": "def open(self, ctx: CallContext)"
+          }
+        },
+        "RemoteAudio": {
+          "methods": {
+            "utterances": "def utterances(self, ctx: CallContext)"
+          }
+        },
+        "Audio": {
+          "methods": {
+            "set_file_volume": "async def set_file_volume(self, percent: int)",
+            "play_file": "async def play_file(self, source, *, playback_id=None)"
+          }
+        },
+        "MotorFirmware": {
+          "methods": {
+            "get": "async def get(self, ctx: CallContext, *, ids: tuple[int, ...]=(), timeout_ms: int=2000)"
+          }
+        },
+        "System": {},
+        "SnapshotItem": {
+          "fields": [
+            "sample: m.Sample[T] | None",
+            "error: AppError | None"
+          ]
+        },
+        "StatusSnapshot": {
+          "fields": [
+            "battery: SnapshotItem[m.BatteryState]",
+            "odometry: SnapshotItem[m.Odometry]",
+            "motion: SnapshotItem[m.MotionState]"
+          ]
+        },
+        "Status": {
+          "methods": {
+            "snapshot": "async def snapshot(self, ctx: CallContext, *, max_age_ms: int=2000, timeout_ms: int=2000)"
+          }
+        }
+      },
+      "functions": {
+        "attach": "def attach(robot)"
+      }
+    },
+    "effects": {
+      "classes": {
+        "Operation": {
+          "methods": {
+            "status": "async def status(self)",
+            "wait": "async def wait(self, timeout=605)",
+            "cancel": "async def cancel(self, timeout=8)"
+          }
+        },
+        "Effects": {
+          "methods": {
+            "start": "async def start(self, method, task_id, context, arguments, operation_id=None)"
+          }
+        },
+        "Actions": {
+          "methods": {
+            "list": "async def list(self, context)",
+            "play": "async def play(self, name, task_id, context, *, components='all', repeat_for_ms=None, operation_id=None)"
+          }
+        },
+        "Expression": {
+          "methods": {
+            "list": "async def list(self, context)",
+            "show": "async def show(self, expression, task_id, context, *, duration_ms=10000, operation_id=None)"
+          }
+        },
+        "EarLight": {
+          "methods": {
+            "set": "async def set(self, task_id, context, *, red, green, blue, brightness=255, speed=1, mode='FIXEDCOLOR', duration_ms=10000, operation_id=None)"
+          }
+        },
+        "Motion": {
+          "methods": {
+            "stand": "async def stand(self, task_id, context, *, operation_id=None)",
+            "lie_down": "async def lie_down(self, task_id, context, *, operation_id=None)",
+            "head": "async def head(self, pitch, yaw, task_id, context, *, duration_ms=1000, operation_id=None)"
+          }
+        }
+      },
+      "functions": {}
+    },
+    "mcp_server": {
+      "classes": {},
+      "functions": {
+        "application": "def application(runtime, tools, handlers, *, on_shutdown=None)",
+        "serve": "def serve(runtime, tools, handlers, *, on_shutdown=None)"
+      }
+    },
+    "media_files": {
+      "classes": {
+        "UsbVolume": {
+          "fields": [
+            "state: str",
+            "generation: str",
+            "revision: int",
+            "volume_id: str",
+            "readonly: bool"
+          ]
+        },
+        "UsbFileRef": {
+          "fields": [
+            "generation: str",
+            "path: str",
+            "version: str",
+            "kind: str"
+          ]
+        },
+        "UsbEntry": {
+          "methods": {
+            "is_regular_file": "def is_regular_file(self)"
+          },
+          "fields": [
+            "name: str",
+            "path: str",
+            "is_directory: bool",
+            "size_bytes: int",
+            "file: UsbFileRef"
+          ]
+        },
+        "UsbStorage": {
+          "methods": {
+            "snapshot": "async def snapshot(self)",
+            "read": "async def read(self, file: UsbFileRef, *, offset: int=0, size: int=32768)",
+            "iter_bytes": "async def iter_bytes(self, file: UsbFileRef)",
+            "watch": "async def watch(self)",
+            "list_files": "async def list_files(self, volume: UsbVolume, *, recursive: bool=False)"
+          }
+        },
+        "Storage": {},
+        "FilePlaybackState": {
+          "methods": {
+            "terminal": "def terminal(self)"
+          },
+          "fields": [
+            "playback_id: str",
+            "state: str",
+            "version: int",
+            "position_ms: int | None",
+            "duration_ms: int | None",
+            "pending: str",
+            "error: dict | None",
+            "pause_reason: str",
+            "focus_generation: int",
+            "source_format: str | None",
+            "output_started: bool"
+          ]
+        },
+        "FilePlayback": {
+          "methods": {
+            "state": "async def state(self)",
+            "pause": "async def pause(self)",
+            "resume": "async def resume(self)",
+            "seek": "async def seek(self, position_ms: int)",
+            "stop": "async def stop(self)",
+            "wait_started": "async def wait_started(self, *, timeout: float=70)",
+            "play_next_if_uninterrupted": "async def play_next_if_uninterrupted(self, source: str | Path | UsbFileRef, *, playback_id: str | None=None)",
+            "finished": "async def finished(self)"
+          }
+        }
+      },
+      "functions": {
+        "play_file": "async def play_file(robot, source: str | Path | UsbFileRef, *, playback_id: str | None=None)"
+      }
+    },
+    "models": {
+      "classes": {
+        "Version3": {
+          "fields": [
+            "v0: int | None",
+            "v1: int | None",
+            "v2: int | None"
+          ]
+        },
+        "Version3Ushort": {
+          "fields": [
+            "v0: int | None",
+            "v1: int | None",
+            "v2: int | None"
+          ]
+        },
+        "TempArray16": {
+          "fields": [
+            "values: tuple[float, ...] | None"
+          ]
+        },
+        "VoltageArray16": {
+          "fields": [
+            "values: tuple[int, ...] | None"
+          ]
+        },
+        "ChargeState": {},
+        "ChargeSource": {},
+        "PdRole": {},
+        "BatteryState": {
+          "fields": [
+            "sensor_timestamp_ns: int | None",
+            "request_shutdown: bool | None",
+            "protocol_version: Version3 | None",
+            "vendor: str | None",
+            "hw_version: Version3 | None",
+            "sw_version: Version3 | None",
+            "last_alarm: int | None",
+            "nominal_capacity_mah: int | None",
+            "count_ntc_cell: int | None",
+            "count_ntc_mos: int | None",
+            "count_serial: int | None",
+            "manufacturer_year: int | None",
+            "manufacturer_month: int | None",
+            "manufacturer_day: int | None",
+            "serial_number: str | None",
+            "voltage_mv: int | None",
+            "current_ma: int | None",
+            "soc_percent: float | None",
+            "soh_percent: float | None",
+            "remaining_capacity_mah: int | None",
+            "mos_charge_is_open: int | None",
+            "mos_discharge_is_open: int | None",
+            "mos_xt30_is_open: int | None",
+            "mos_pre_discharge_is_open: int | None",
+            "alarm: int | None",
+            "vendor_alarm: int | None",
+            "temperatures_c: TempArray16 | None",
+            "voltages_single_mv: VoltageArray16 | None",
+            "cycles: int | None",
+            "full_charge_capacity_mah: int | None",
+            "charging_voltage_xt30_charger_mv: int | None",
+            "charging_voltage_xt30_bus_mv: int | None",
+            "equilibrium_state: int | None",
+            "is_charger_connected: bool | None",
+            "charge_state: ChargeState | None",
+            "button_press_count: int | None",
+            "button_press_count_valid: bool | None",
+            "charge_source: ChargeSource | None",
+            "pd_role: PdRole | None",
+            "alarm_full: int | None",
+            "p_positive_voltage_mv: int | None",
+            "recharge_thresh_percent: float | None",
+            "record_counts_start: int | None",
+            "record_counts_end: int | None",
+            "smart_charge_soc_limit: int | None",
+            "smart_charge_enabled: bool | None"
+          ]
+        },
+        "Point3D": {
+          "fields": [
+            "x: float | None",
+            "y: float | None",
+            "z: float | None"
+          ]
+        },
+        "Quaternion": {
+          "fields": [
+            "x: float | None",
+            "y: float | None",
+            "z: float | None",
+            "w: float | None"
+          ]
+        },
+        "OdometryTwist": {
+          "fields": [
+            "linear: Point3D | None",
+            "angular: Point3D | None"
+          ]
+        },
+        "Covariance36": {
+          "fields": [
+            "values: tuple[float, ...] | None"
+          ]
+        },
+        "Odometry": {
+          "fields": [
+            "sensor_timestamp_ns: int | None",
+            "frame_id: str | None",
+            "child_frame_id: str | None",
+            "pose_position: Point3D | None",
+            "pose_orientation: Quaternion | None",
+            "twist: OdometryTwist | None",
+            "pose_covariance: Covariance36 | None",
+            "twist_covariance: Covariance36 | None",
+            "body_position_in_map: Point3D | None",
+            "body_orientation_in_map: Quaternion | None",
+            "head_position_in_body: Point3D | None",
+            "head_orientation_in_body: Quaternion | None"
+          ]
+        },
+        "Posture": {},
+        "Motion": {},
+        "PostureState": {
+          "fields": [
+            "heartbeat_seq: int | None",
+            "posture: Posture | None",
+            "motion: Motion | None",
+            "current_action: str | None",
+            "source: str | None",
+            "stamp_ns: int | None"
+          ]
+        },
+        "BodyActionExecStatus": {},
+        "BodyActionMode": {},
+        "BodyActionStatus": {
+          "fields": [
+            "status: BodyActionExecStatus | None",
+            "mode: BodyActionMode | None",
+            "mode_str: str | None",
+            "modify_source: str | None"
+          ]
+        },
+        "HeadStatus": {
+          "fields": [
+            "state: int | None",
+            "current_action: str | None",
+            "pending_action: str | None",
+            "fault_reason: str | None"
+          ]
+        },
+        "UwbConnectionState": {},
+        "UwbMode": {},
+        "RemoteConnection": {
+          "fields": [
+            "state: UwbConnectionState | None",
+            "mode: UwbMode | None",
+            "battery_percentage: int | None",
+            "preamble_code: int | None",
+            "tag_mac_addr: tuple[int, ...] | None",
+            "rssi_dbm: int | None",
+            "angle_offset: float | None",
+            "is_charging: bool | None"
+          ]
+        },
+        "Ranging": {
+          "fields": [
+            "sync_cnt: int | None",
+            "distance: float | None",
+            "angle: float | None",
+            "pitch: float | None",
+            "rssi: tuple[int, ...] | None",
+            "pos_confidence: int | None",
+            "distance_filtered: float | None",
+            "angle_filtered: float | None"
+          ]
+        },
+        "TouchEvent": {
+          "fields": [
+            "total_count: int | None",
+            "since_boot_count: int | None"
+          ]
+        },
+        "TagInteractionCommand": {},
+        "ButtonEvent": {
+          "fields": [
+            "command: TagInteractionCommand | None"
+          ]
+        },
+        "GnssFusionSource": {},
+        "GnssFusionState": {},
+        "GnssFixStatus": {},
+        "GnssService": {},
+        "GnssCovarianceType": {},
+        "GnssNetworkInput": {},
+        "GnssCacheSaveReason": {},
+        "GnssYawAlignmentState": {},
+        "GnssYawAlignmentSource": {},
+        "GnssYawAlignmentRejectReason": {},
+        "Location": {
+          "fields": [
+            "sensor_timestamp_ns: int | None",
+            "source: GnssFusionSource | None",
+            "valid: bool | None",
+            "latitude: float | None",
+            "longitude: float | None",
+            "altitude: float | None",
+            "fix_status: GnssFixStatus | None",
+            "service: GnssService | None",
+            "accuracy_m: float | None",
+            "position_covariance: tuple[float, ...] | None",
+            "position_covariance_type: GnssCovarianceType | None",
+            "fusion_state: GnssFusionState | None",
+            "publish_timestamp_ns: int | None",
+            "source_timestamp_ns: int | None",
+            "source_age_ms: int | None",
+            "used_wifi: bool | None",
+            "propagated_by_slam: bool | None",
+            "anchor_sample_count: int | None",
+            "anchor_robust_rms_m: float | None",
+            "network_input_mask: int | None",
+            "wifi_ap_count: int | None",
+            "serving_cell_count: int | None",
+            "neighbor_cell_count: int | None",
+            "history_cell_count: int | None",
+            "network_provenance_complete: bool | None",
+            "cached_original_source: GnssFusionSource | None",
+            "cache_save_reason: GnssCacheSaveReason | None",
+            "absolute_source_timestamp_ns: int | None",
+            "correction_source: GnssFusionSource | None",
+            "yaw_alignment_state: GnssYawAlignmentState | None",
+            "yaw_alignment_source: GnssYawAlignmentSource | None",
+            "map_to_enu_yaw_rad: float | None",
+            "yaw_stddev_deg: float | None",
+            "yaw_baseline_m: float | None",
+            "yaw_effective_block_count: int | None",
+            "yaw_robust_rms_m: float | None",
+            "yaw_long_baseline_p90_deg: float | None",
+            "yaw_alignment_reject_reason: GnssYawAlignmentRejectReason | None",
+            "yaw_candidate_rad: float | None",
+            "yaw_pair_consensus_rad: float | None",
+            "yaw_fit_pair_delta_deg: float | None",
+            "yaw_block_dispersion_deg: float | None",
+            "yaw_sample_count: int | None",
+            "yaw_long_baseline_pair_count: int | None"
+          ]
+        },
+        "BBox2D": {
+          "fields": [
+            "center_x: float | None",
+            "center_y: float | None",
+            "width: float | None",
+            "height: float | None"
+          ]
+        },
+        "Detection2D": {
+          "fields": [
+            "bbox: BBox2D | None",
+            "class_id: str | None",
+            "score: float | None"
+          ]
+        },
+        "Detections2D": {
+          "fields": [
+            "detections: tuple[Detection2D, ...] | None",
+            "frame_width: int | None",
+            "frame_height: int | None",
+            "timestamp_ns: int | None",
+            "frame_id: str | None"
+          ]
+        },
+        "Keypoint2D": {
+          "fields": [
+            "x: float | None",
+            "y: float | None",
+            "confidence: float | None"
+          ]
+        },
+        "PoseEvent": {
+          "fields": [
+            "class_id: int | None",
+            "score: float | None",
+            "bbox_min: Point3D | None",
+            "bbox_max: Point3D | None",
+            "keypoints: tuple[Keypoint2D, ...] | None",
+            "frame_id: str | None",
+            "timestamp_ns: int | None"
+          ]
+        },
+        "WakeupInfoSource": {},
+        "WakeupInfo": {
+          "fields": [
+            "timestamp_ns: int | None",
+            "wakeup_source: WakeupInfoSource | None",
+            "doa_angle: int | None",
+            "wakeup_word: str | None",
+            "user_interaction_context: InteractionIdentity | None"
+          ]
+        },
+        "Time": {
+          "fields": [
+            "sec: int | None",
+            "nsec: int | None"
+          ]
+        },
+        "RegionOfInterest": {
+          "fields": [
+            "x_offset: int | None",
+            "y_offset: int | None",
+            "height: int | None",
+            "width: int | None",
+            "do_rectify: bool | None"
+          ]
+        },
+        "CameraCalibration": {
+          "fields": [
+            "timestamp: Time | None",
+            "frame_id: str | None",
+            "width: int | None",
+            "height: int | None",
+            "distortion_model: str | None",
+            "d: tuple[float, ...] | None",
+            "k: tuple[float, ...] | None",
+            "r: tuple[float, ...] | None",
+            "p: tuple[float, ...] | None",
+            "binning_x: int | None",
+            "binning_y: int | None",
+            "roi: RegionOfInterest | None"
+          ]
+        },
+        "Camera": {},
+        "InteractionIdentity": {
+          "fields": [
+            "user_interaction_id: str | None",
+            "source_event_type: str | int | None",
+            "source_timestamp_ns: int | None"
+          ]
+        },
+        "SampleMetadata": {
+          "fields": [
+            "origin: SampleMetadata | None",
+            "composition_source_gap: bool | None",
+            "capability: str | None",
+            "source_epoch: str | None",
+            "source_sequence: int | None",
+            "source_schema_sha256: str | None",
+            "source_timestamp_ns: int | None",
+            "source_publish_timestamp_ns: int | None",
+            "source_publish_clock: str | None",
+            "timestamp: Time | None",
+            "source_clock: str | None",
+            "observation_timestamp_ns: int | None",
+            "composition_input_dropped: int | None",
+            "composition_input_gap: bool | None",
+            "host_received_monotonic_ns: int | None",
+            "validity: str | None",
+            "frame_id: str | None",
+            "stream_epoch: int | None",
+            "delivery_sequence: int | None",
+            "discontinuity: bool | None",
+            "gap: bool | None",
+            "dropped: int | None",
+            "sdk_dropped: int | None",
+            "user_interaction_context: InteractionIdentity | None"
+          ]
+        },
+        "Sample": {
+          "fields": [
+            "value: T",
+            "metadata: SampleMetadata"
+          ]
+        },
+        "Component": {
+          "fields": [
+            "status: str",
+            "value: T | None",
+            "metadata: SampleMetadata | None"
+          ]
+        },
+        "MotionState": {
+          "fields": [
+            "posture: Component[PostureState]",
+            "body: Component[BodyActionStatus]",
+            "head: Component[HeadStatus]",
+            "moving: bool | None"
+          ]
+        },
+        "RemoteState": {
+          "fields": [
+            "connection: Component[RemoteConnection]",
+            "ranging: Component[Ranging]"
+          ]
+        },
+        "MotorVersion": {
+          "fields": [
+            "device_type: str | None",
+            "device_id: int | None",
+            "name: str | None",
+            "vendor: str | None",
+            "sn: str | None",
+            "sw_version: str | None",
+            "hw_version: str | None",
+            "protocol_version: str | None",
+            "sdk_version: str | None",
+            "build_meta: str | None",
+            "commit: str | None",
+            "extra_keys: tuple[str, ...] | None",
+            "extra_values: tuple[str, ...] | None"
+          ]
+        },
+        "MotorFirmwareVersions": {
+          "fields": [
+            "success: bool",
+            "service_success: bool",
+            "status: str | int",
+            "message: str | None",
+            "versions: tuple[MotorVersion, ...]"
+          ]
+        },
+        "RecognizedSpeech": {
+          "fields": [
+            "text: str | None",
+            "provider: str | None",
+            "is_final: bool | None",
+            "admitted: bool | None",
+            "confidence: float | None",
+            "language: str | None",
+            "is_reject: bool | None",
+            "reject_reason: str | None",
+            "mode_epoch: int | None",
+            "user_interaction_context: InteractionIdentity | None"
+          ]
+        },
+        "CaptureEvent": {
+          "fields": [
+            "phase: str",
+            "event_time_ns: int | None",
+            "candidate_id: str | None",
+            "subject_id: str | None",
+            "source_key: str | None",
+            "outcome: str | None",
+            "reason_code: str | None"
+          ]
+        },
+        "SpeechEvent": {
+          "fields": [
+            "kind: str",
+            "event: RecognizedSpeech | WakeupInfo | CaptureEvent",
+            "metadata: SampleMetadata"
+          ]
+        },
+        "JpegImage": {
+          "fields": [
+            "payload: bytes",
+            "camera: Camera",
+            "width: int",
+            "height: int",
+            "capture_timestamp_ns: int | None",
+            "metadata: SampleMetadata",
+            "undistorted: bool"
+          ]
+        },
+        "AudioFormat": {
+          "fields": [
+            "codec: str",
+            "sample_rate_hz: int",
+            "channels: int",
+            "channel_layout: tuple[str, ...]",
+            "source_reported_sample_rate_hz: int | None",
+            "source_metadata_mismatch: bool"
+          ]
+        },
+        "AudioFrame": {
+          "methods": {
+            "copy": "def copy(self)"
+          }
+        },
+        "BevMapFrame": {
+          "methods": {
+            "copy": "def copy(self) -> bytes"
+          },
+          "fields": [
+            "payload: memoryview",
+            "metadata: SampleMetadata",
+            "width: int",
+            "height: int",
+            "channels: int",
+            "resolution_m: float",
+            "z_resolution_m: float",
+            "x_min_m: float",
+            "y_min_m: float",
+            "z_min_m: float",
+            "z_max_m: float",
+            "encoding: str",
+            "frame_id: str"
+          ]
+        },
+        "DepthFrame": {
+          "methods": {
+            "copy": "def copy(self) -> bytes"
+          },
+          "fields": [
+            "payload: memoryview",
+            "metadata: SampleMetadata",
+            "width: int",
+            "height: int",
+            "encoding: str",
+            "unit: str",
+            "frame_id: str",
+            "camera_calibration: dict | None"
+          ]
+        },
+        "RemoteUtterance": {
+          "methods": {
+            "duration_ms": "def duration_ms(self)"
+          },
+          "fields": [
+            "payload: bytes",
+            "utterance_id: str",
+            "source_interaction_id: str",
+            "format: AudioFormat",
+            "metadata: SampleMetadata",
+            "observation_started_monotonic_ns: int",
+            "released_received_monotonic_ns: int | None",
+            "end_reason: str",
+            "integrity: str",
+            "start_unknown: bool",
+            "truncated: bool",
+            "detected_gap: bool",
+            "last_segment_metadata: SampleMetadata | None",
+            "release_metadata: SampleMetadata | None",
+            "first_audio_received_monotonic_ns: int | None"
+          ]
+        }
+      },
+      "functions": {
+        "decode": "def decode(cls, value)"
+      }
+    },
+    "runtime": {
+      "classes": {
+        "AppError": {
+          "methods": {
+            "result": "def result(self)"
+          }
+        },
+        "CallContext": {
+          "methods": {
+            "new": "def new(cls)",
+            "from_mcp": "def from_mcp(cls, meta)"
+          },
+          "fields": [
+            "invocation_id: str",
+            "session_id: str | None",
+            "turn_id: str | None",
+            "input_generation: int | None",
+            "call_id: str | None"
+          ]
+        },
+        "HttpService": {
+          "fields": [
+            "protocol: str",
+            "exposure: str",
+            "listen_host: str",
+            "listen_port: int",
+            "base_path: str",
+            "instance_id: str",
+            "generation: int"
+          ]
+        },
+        "HttpServiceState": {
+          "fields": [
+            "name: str",
+            "instance_id: str",
+            "generation: int",
+            "state: str"
+          ]
+        },
+        "Runtime": {
+          "methods": {
+            "service_state": "async def service_state(self, name: str)",
+            "ready": "async def ready(self)",
+            "from_env": "def from_env(cls)",
+            "load": "def load(cls, path: Path)"
+          },
+          "fields": [
+            "app_id: str",
+            "app_version: str",
+            "installation_id: str",
+            "run_id: str",
+            "generation: int",
+            "resources: Path",
+            "data: Path",
+            "temp: Path",
+            "broker_socket: Path",
+            "mcp_host: str",
+            "mcp_port: int",
+            "mcp_path: str",
+            "credential: str",
+            "data_socket: Path",
+            "capabilities: dict",
+            "data_control_socket: Path",
+            "services: dict[str, HttpService]"
+          ]
+        }
+      },
+      "functions": {
+        "read_json": "def read_json(path: Path, maximum: int)"
+      }
+    },
+    "screen": {
+      "classes": {
+        "SlideItem": {
+          "fields": [
+            "source: ImageSource",
+            "duration_ms: int | Literal['animation'] | None"
+          ]
+        },
+        "Transition": {
+          "fields": [
+            "type: str",
+            "duration_ms: int",
+            "direction: str | None"
+          ]
+        },
+        "ScreenState": {
+          "fields": [
+            "content_id: str",
+            "state: str",
+            "shown: bool",
+            "end_reason: str | None",
+            "media_time_ms: int",
+            "index: int | None",
+            "remaining_ms: int | None",
+            "late_switch: int",
+            "skipped: int",
+            "display_state: str | None",
+            "pause_reason: str | None",
+            "generation: int",
+            "animated: bool",
+            "frame_index: int | None",
+            "loop_index: int | None",
+            "error: dict[str, str] | None"
+          ]
+        },
+        "ScreenContent": {
+          "methods": {
+            "state": "async def state(self)",
+            "stop": "async def stop(self)",
+            "wait_shown": "async def wait_shown(self, *, timeout: float | None=None)"
+          }
+        },
+        "Slideshow": {
+          "methods": {
+            "pause": "async def pause(self)",
+            "resume": "async def resume(self)",
+            "next": "async def next(self, *, immediate=False)",
+            "previous": "async def previous(self, *, immediate=False)",
+            "go_to": "async def go_to(self, index: int, *, immediate=False)",
+            "set_interval": "async def set_interval(self, interval_ms: int)"
+          }
+        },
+        "Screen": {
+          "methods": {
+            "show_image": "async def show_image(self, source: bytes | str | Path | UsbFileRef, *, duration_ms: int | None=None, fit: str='contain', background: str='#000000', on_covered: str='continue', content_id: str | None=None, transition: Transition | None=None, animation: str='auto')",
+            "show_slideshow": "async def show_slideshow(self, slides: list[ImageSource | SlideItem] | tuple[ImageSource | SlideItem, ...], *, interval_ms: int=5000, loop: bool=True, shuffle: bool=False, fit: str='contain', background: str='#000000', on_covered: str='continue', content_id: str | None=None, transition: Transition | None=None, animation: str='auto')"
+          }
+        }
+      },
+      "functions": {}
+    },
+    "teleop": {
+      "classes": {
+        "Teleop": {
+          "methods": {
+            "session": "def session(self, task_id, ctx)"
+          }
+        },
+        "TeleopSession": {
+          "methods": {
+            "set": "async def set(self, *, vx=0.0, vy=0.0, wz=0.0)",
+            "stop": "async def stop(self)",
+            "state": "async def state(self)",
+            "move_for": "async def move_for(self, *, vx=0.0, vy=0.0, wz=0.0, duration_ms)",
+            "release": "async def release(self)"
+          }
+        }
+      },
+      "functions": {}
+    },
+    "video": {
+      "classes": {
+        "VideoState": {
+          "fields": [
+            "playback_id: str",
+            "state: str",
+            "position_ms: int",
+            "duration_ms: int | None",
+            "generation: int",
+            "output_started: bool",
+            "shown: bool",
+            "has_audio: bool",
+            "audio_state: str",
+            "sync: str",
+            "pause_reason: str | None",
+            "pending: str | None",
+            "display_state: str",
+            "error: dict | None",
+            "audio_codec: str | None",
+            "dropped_frames: dict[str, int]",
+            "queue_free_frames: int",
+            "buffered_until_pts_ms: int",
+            "last_presented_pts_ms: int"
+          ]
+        },
+        "VideoPlayback": {
+          "methods": {
+            "state": "async def state(self)",
+            "pause": "async def pause(self)",
+            "resume": "async def resume(self)",
+            "seek": "async def seek(self, position_ms: int)",
+            "stop": "async def stop(self)",
+            "wait_started": "async def wait_started(self, *, timeout: float | None=None)",
+            "wait_shown": "async def wait_shown(self, *, timeout: float | None=None)"
+          }
+        },
+        "Video": {
+          "methods": {
+            "play_file": "async def play_file(self, source: str | Path | UsbFileRef, *, playback_id: str | None=None, fit: str='contain', background: str='#000000', audio: str='auto', on_covered: str='continue')"
+          }
+        }
+      },
+      "functions": {}
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "spec_version": "1.0.0",
+  "app_id": "device-web-app",
+  "version": "1.0.0",
+  "display": {
+    "name": "局域网状态看板示例",
+    "description": "纯 Device 公开 LAN HTTP Web 应用模板"
+  },
+  "components": {
+    "device": {
+      "target": "s100",
+      "runtime": "python",
+      "entry": "device/main.py",
+      "dependencies": "device/requirements.lock"
+    }
+  },
+  "services": {
+    "web": {
+      "protocol": "http",
+      "exposure": "lan"
+    }
+  },
+  "compatibility": {
+    "runtime_profile": "python310-s100-v1",
+    "required_capabilities": [
+      "services.http.v1",
+      "services.http.state.v1",
+      "device.data.v1",
+      "sensor.bms_state.v1"
+    ],
+    "optional_capabilities": [
+      "navigation.odometry.v1",
+      "motion.state.v1"
+    ]
+  },
+  "limits": {
+    "resource_profile": "device-state-small-v1"
+  },
+  "data": {
+    "schema_version": 1,
+    "private_directory": true
+  }
+}

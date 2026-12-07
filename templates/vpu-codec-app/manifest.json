@@ -1,0 +1,35 @@
+{
+  "spec_version": "1.0.0",
+  "app_id": "vpu-codec-app",
+  "version": "1.0.0",
+  "display": {
+    "name": "S100 硬件 VPU 解码模板",
+    "description": "接收相机 H.265 码流并调用 S100 VPU 硬件解码的原生辅助程序模板"
+  },
+  "components": {
+    "device": {
+      "target": "s100",
+      "runtime": "python",
+      "entry": "device/main.py",
+      "dependencies": "device/requirements.lock",
+      "executables": [
+        "device/codec_decode"
+      ]
+    }
+  },
+  "compatibility": {
+    "runtime_profile": "python310-s100-v1",
+    "required_capabilities": [
+      "codec.vpu.v1",
+      "device.streams.v1",
+      "camera.left.video.h265.quarter.v1"
+    ]
+  },
+  "limits": {
+    "resource_profile": "perception-small-v1"
+  },
+  "data": {
+    "schema_version": 1,
+    "private_directory": true
+  }
+}

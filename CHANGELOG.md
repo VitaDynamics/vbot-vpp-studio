@@ -1,0 +1,11 @@
+# Changelog
+
+English | [中文](CHANGELOG.zh-CN.md)
+
+## 1.0.0 (2026-12-07)
+
+- Initial public release of **VBOT VPP Studio** for **VPP 1.0.0** (`vbot_app_sdk 1.0.0`, `runtime_profile: "python310-s100-v1"` / `"agent-content-v1"`; see [Compatibility Matrix](docs/compatibility.md) for supported robot system software versions).
+- Included complete `vbot_app_sdk` Python source and zero-dependency `.vbot` packager/validator; published prebuilt `vbot_app_sdk-1.0.0-py3-none-any.whl` and 30 locked Linux x86_64 / Python 3.10 offline wheels in Release `v1.0.0` (mirrored to Tencent CNB).
+- Added machine-readable `catalog/` (`capabilities.json` with per-capability `max_hz`, `recipe`, and `guide_section` routing, `actions.json` with 27 default preset names, `sdk-api-index.json`, `error-codes.json`, `runtime-packages.json`) and strict JSON `schemas/`.
+- Added full protocol-faithful Python `simulator/mock_runtime/` (`MockVppHost`, `VirtualDeviceState`, `SimAppProcess`) and `simulator/fixtures/` supporting control, normalized joystick teleop (`robot.teleop.v1`), TTS, PCM, USB storage, file audio, screen image/GIF/slideshow, video, state/event/query/media streams (including read-only BEV occupancy grid `perception.bev_map.v1` and rectified depth `perception.depth.v1`), `max_hz` upper-bound `BAD_REQUEST` enforcement, and strict capability enforcement.
+- Added token-efficient `vpp_dev.py lookup` CLI, static AST `max_hz` & capability leak checks (`vpp_dev.py check`), 6 Coding Agent skills, 4 starter templates (including S100 hardware VPU codec), 10 capability recipes, bilingual `CONTRIBUTING` maintenance standard, and full VPP 1.0.0 developer guide.

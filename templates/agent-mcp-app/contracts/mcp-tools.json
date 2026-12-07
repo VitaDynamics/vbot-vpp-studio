@@ -1,0 +1,95 @@
+{
+  "tools": [
+    {
+      "name": "app_info",
+      "description": "读取应用基本信息与运行状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "app_capabilities",
+      "description": "查询当前设备支持的特性、动作、表情与耳灯模式。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "light_start",
+      "description": "按指定颜色、模式和时长点亮机器人耳灯。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "red": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "green": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "blue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "brightness": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "FIXEDCOLOR",
+              "BREATHING",
+              "GRADIENT",
+              "FLASHING",
+              "CIRCLEANDFLASH",
+              "PULSE"
+            ]
+          },
+          "duration_ms": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 600000
+          }
+        },
+        "required": [
+          "red",
+          "green",
+          "blue"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "light_status",
+      "description": "查询当前耳灯任务的状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "light_stop",
+      "description": "停止当前耳灯任务并释放资源。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

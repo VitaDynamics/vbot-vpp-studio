@@ -1,0 +1,105 @@
+{
+  "spec_version": "1.0.0",
+  "categories": {
+    "config_and_context": [
+      "CONFIG_MISSING",
+      "CONFIG_INVALID",
+      "INVALID_CONTEXT"
+    ],
+    "capability_and_quota": [
+      "CAPABILITY_NOT_DECLARED",
+      "CAPABILITY_UNAVAILABLE",
+      "RESOURCE_EXHAUSTED",
+      "BUSY",
+      "RATE_LIMITED",
+      "NO_NETWORK_SLOT"
+    ],
+    "arguments_and_protocol": [
+      "BAD_REQUEST",
+      "BAD_FRAME",
+      "FRAME_TOO_LARGE",
+      "INVALID_ARGUMENT",
+      "INVALID_OPERATION",
+      "INVALID_POSITION",
+      "INVALID_DURATION",
+      "INVALID_INTERVAL",
+      "INVALID_TRANSITION",
+      "INVALID_VOLUME",
+      "UNSUPPORTED_PROFILE",
+      "REQUEST_TOO_LARGE",
+      "DATA_PROTOCOL",
+      "BROKER_PROTOCOL"
+    ],
+    "ownership_and_idempotency": [
+      "REQUEST_CONFLICT",
+      "IDEMPOTENCY_CONFLICT",
+      "INVOCATION_EXPIRED",
+      "TASK_CANCELLED",
+      "RUN_REVOKED",
+      "FOREIGN_OPERATION",
+      "FOREIGN_SESSION",
+      "OPERATION_EXPIRED"
+    ],
+    "usb_and_files": [
+      "SOURCE_GONE",
+      "SOURCE_CHANGED",
+      "STALE_CURSOR",
+      "INVALID_PATH"
+    ],
+    "audio": [
+      "INVALID_AUDIO",
+      "DECODE_FAILED",
+      "DECODE_TIMEOUT",
+      "AUDIO_DURATION_EXCEEDED",
+      "AUDIO_FOCUS_LOST",
+      "NOT_NATURAL_END",
+      "PLAYBACK_NOT_STARTED",
+      "PLAYBACK_NOT_FOUND",
+      "PLAYBACK_TERMINAL",
+      "PLAYBACK_CANCELLED",
+      "PLAYBACK_TIMEOUT",
+      "VOLUME_SUPERSEDED",
+      "AUDIO_NOT_PLAYING",
+      "AUDIO_SEQUENCE",
+      "AUDIO_TERMINAL",
+      "INTRO_FAILED"
+    ],
+    "screen_and_video": [
+      "INVALID_IMAGE_SOURCE",
+      "IMAGE_UNSUPPORTED",
+      "IMAGE_TOO_LARGE",
+      "IMAGE_UPLOAD_FAILED",
+      "IMAGE_NOT_STAGED",
+      "SLIDESHOW_EMPTY",
+      "DISPLAY_CONTENT_NOT_FOUND",
+      "DISPLAY_SESSION_ENDED",
+      "DISPLAY_NOT_SHOWN",
+      "DISPLAY_TIMEOUT",
+      "DISPLAY_UNAVAILABLE",
+      "VIDEO_UNSUPPORTED",
+      "VIDEO_DURATION_EXCEEDED",
+      "AUDIO_UNSUPPORTED",
+      "AUDIO_UNAVAILABLE"
+    ],
+    "data_and_streams": [
+      "NO_DATA",
+      "STALE_DATA",
+      "SOURCE_UNAVAILABLE",
+      "EVENT_CHANNEL_LOST",
+      "STREAM_CLOSED"
+    ],
+    "teleop": [
+      "TELEOP_BUSY",
+      "POSTURE_NOT_READY",
+      "TELEOP_PREEMPTED",
+      "TELEOP_ENDED"
+    ],
+    "lifecycle_and_transport": [
+      "BROKER_UNAVAILABLE",
+      "CLEANUP_PENDING",
+      "OPERATION_FAILED",
+      "OPERATION_TIMEOUT",
+      "INPUT_NOT_READY"
+    ]
+  }
+}

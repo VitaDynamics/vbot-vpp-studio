@@ -1,0 +1,334 @@
+"""Tests for templates, packager, static checker, catalogs, and real-process SimAppProcess."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "packager"))
+sys.path.insert(0, str(REPO_ROOT / "tools" / "checkers"))
+
+from app_checker import check_app  # noqa: E402
+from package import pack, validate  # noqa: E402
+from simulator.mock_runtime import SimAppProcess  # noqa: E402
+
+HAS_WEB_MCP_DEPS = all(
+    importlib.util.find_spec(mod) is not None
+    for mod in ("mcp", "starlette", "uvicorn", "httpx", "jsonschema")
+)
+
+
+class TemplatesPackagerAndRunnerTest(unittest.TestCase):
+    def test_catalogs_and_schemas_are_valid_json(self):
+        for folder in ("catalog", "schemas"):
+            files = list((REPO_ROOT / folder).glob("*.json"))
+            self.assertGreaterEqual(len(files), 2)
+            for f in files:
+                data = json.loads(f.read_text(encoding="utf-8"))
+                self.assertIsInstance(data, dict)
+
+    def test_actions_catalog_matches_simulator_and_omits_numeric_ids(self):
+        from simulator.mock_runtime.state import VirtualDeviceState
+
+        catalog = json.loads((REPO_ROOT / "catalog" / "actions.json").read_text(encoding="utf-8"))
+        entries = catalog["actions"]
+        self.assertEqual(len(entries), 27)
+        names = [e["name"] for e in entries]
+        self.assertEqual(len(set(names)), 27)
+        self.assertTrue(all("id" not in e for e in entries))
+
+        dev = VirtualDeviceState()
+        self.assertEqual([a["name"] for a in dev.actions_catalog], names)
+        self.assertEqual([e["name"] for e in dev.expressions_catalog], names)
+        self.assertTrue(all(list(e.keys()) == ["name"] for e in dev.expressions_catalog))
+
+    def test_capabilities_routing_and_vpp_dev_lookup(self):
+        caps = json.loads((REPO_ROOT / "catalog" / "capabilities.json").read_text(encoding="utf-8"))["capabilities"]
+        guide = (REPO_ROOT / "docs" / "guides" / "vpp-sdk-developer-guide.md").read_text(encoding="utf-8")
+        for cap in caps:
+            self.assertIn("recipe", cap, f"missing recipe pointer for {cap['id']}")
+            self.assertIn("guide_section", cap, f"missing guide_section for {cap['id']}")
+            self.assertTrue((REPO_ROOT / cap["recipe"]).is_file(), f"broken recipe path: {cap['recipe']}")
+            self.assertRegex(guide, rf"(?m)^### {re.escape(cap['guide_section'])}\b")
+
+        cli = [sys.executable, str(REPO_ROOT / "tools" / "cli" / "vpp_dev.py"), "lookup"]
+        p_list = subprocess.run(cli + ["--list"], capture_output=True, text=True, check=True)
+        self.assertLess(len(p_list.stdout), 4000)
+        self.assertIn("perception.bev_map.v1", p_list.stdout)
+
+        p_bev = subprocess.run(cli + ["bev", "depth", "--format", "json"], capture_output=True, text=True, check=True)
+        res_bev = json.loads(p_bev.stdout)
+        self.assertEqual({c["id"] for c in res_bev["capabilities"]}, {"perception.bev_map.v1", "perception.depth.v1"})
+        self.assertIn("recipes/10-bev-map-and-depth-streams/recipe.py", res_bev["recipes"])
+        api_syms = {a["symbol"] for a in res_bev["apis"]}
+        self.assertTrue({"device.Vision", "models.BevMapFrame", "models.DepthFrame"} <= api_syms)
+
+        p_act = subprocess.run(cli + ["actions", "--format", "json"], capture_output=True, text=True, check=True)
+        res_act = json.loads(p_act.stdout)
+        total_presets = sum(len(v) for v in res_act["action_expression_presets"].values())
+        self.assertEqual(total_presets, 27)
+
+        p_tel = subprocess.run(cli + ["teleop", "--with-guide"], capture_output=True, text=True, check=True)
+        self.assertIn("### 3.17", p_tel.stdout)
+        self.assertIn("recipes/09-teleop-joystick-control/recipe.py", p_tel.stdout)
+
+        p_err = subprocess.run(cli + ["errors", "--format", "json"], capture_output=True, text=True, check=True)
+        self.assertIn("BAD_REQUEST", json.loads(p_err.stdout)["error_categories"]["arguments_and_protocol"])
+
+        p_man = subprocess.run(cli + ["manifest", "--format", "json"], capture_output=True, text=True, check=True)
+        self.assertIn("templates/agent-mcp-app/manifest.json", json.loads(p_man.stdout)["recipes"])
+
+        p_snap = subprocess.run(cli + ["status", "--format", "json"], capture_output=True, text=True, check=True)
+        self.assertEqual(
+            {c["id"] for c in json.loads(p_snap.stdout)["capabilities"]},
+            {"sensor.bms_state.v1", "navigation.odometry.v1", "motion.state.v1"},
+        )
+
+    def test_new_app_check_pack_validate_all_templates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            for idx, template in enumerate(("agent-mcp-app", "device-web-app", "skill-only-app", "vpu-codec-app")):
+                app_id = f"studio-test-{idx}"
+                app_dir = tmp_path / app_id
+                out_vbot = tmp_path / f"{app_id}-1.0.0.vbot"
+                proc = subprocess.run(
+                    [sys.executable, str(REPO_ROOT / "tools" / "cli" / "vpp_dev.py"),
+                     "new-app", app_id, "--template", template, "--output", str(app_dir)],
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertTrue(json.loads(proc.stdout)["ok"])
+
+                if template == "vpu-codec-app":
+                    # Provide minimal valid AArch64 little-endian ELF header for packaging validation
+                    elf_hdr = b"\x7fELF\x02\x01\x01" + b"\x00" * 9 + (2).to_bytes(2, "little") + (183).to_bytes(2, "little") + b"\x00" * 44
+                    (app_dir / "device" / "codec_decode").write_bytes(elf_hdr)
+
+                chk = check_app(app_dir)
+                self.assertTrue(chk["ok"], f"{template} check failed: {chk}")
+
+                packed = pack(app_dir, out_vbot)
+                checked = validate(out_vbot)
+                self.assertEqual(packed.manifest["app_id"], app_id)
+                self.assertEqual(checked.payload_digest, packed.payload_digest)
+
+    def test_static_checker_catches_missing_capability(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app_dir = Path(tmp) / "bad-app"
+            (app_dir / "device").mkdir(parents=True)
+            (app_dir / "manifest.json").write_text(json.dumps({
+                "spec_version": "1.0.0",
+                "app_id": "bad-app",
+                "version": "1.0.0",
+                "components": {"device": {"target": "s100", "runtime": "python", "entry": "device/main.py", "dependencies": "device/requirements.lock"}},
+                "compatibility": {"runtime_profile": "python310-s100-v1", "required_capabilities": []},
+            }), encoding="utf-8")
+            (app_dir / "device" / "requirements.lock").write_text("", encoding="utf-8")
+            (app_dir / "device" / "main.py").write_text("async def f(robot, ctx):\n    await robot.speak('a'*32, 'hi', ctx)\n", encoding="utf-8")
+            res = check_app(app_dir)
+            self.assertFalse(res["ok"])
+            self.assertTrue(any("tts.speak.v1" in e for e in res["errors"]))
+
+            # Also verify static checker detects undeclared BEV & Depth stream calls
+            (app_dir / "device" / "main.py").write_text(
+                "async def f(robot, ctx):\n"
+                "    async with robot.vision.open_bev_map(ctx): pass\n"
+                "    async with robot.vision.open_depth(ctx): pass\n",
+                encoding="utf-8",
+            )
+            res2 = check_app(app_dir)
+            self.assertFalse(res2["ok"])
+            self.assertTrue(any("perception.bev_map.v1" in e for e in res2["errors"]))
+            self.assertTrue(any("perception.depth.v1" in e for e in res2["errors"]))
+
+            # Verify static checker catches out-of-range and non-downsampleable max_hz literals
+            (app_dir / "manifest.json").write_text(json.dumps({
+                "spec_version": "1.0.0",
+                "app_id": "bad-app",
+                "version": "1.0.0",
+                "components": {"device": {"target": "s100", "runtime": "python", "entry": "device/main.py", "dependencies": "device/requirements.lock"}},
+                "compatibility": {
+                    "runtime_profile": "python310-s100-v1",
+                    "required_capabilities": [
+                        "device.data.v1", "device.streams.v1",
+                        "sensor.bms_state.v1", "navigation.odometry.v1",
+                        "perception.bev_map.v1", "camera.left.video.h265.quarter.v1",
+                    ],
+                },
+            }), encoding="utf-8")
+            (app_dir / "device" / "main.py").write_text(
+                "async def f(robot, ctx):\n"
+                "    async with robot.vision.open_bev_map(ctx, max_hz=15): pass\n"
+                "    async with robot.battery.watch(ctx, max_hz=20): pass\n"
+                "    async with robot.odometry.watch(ctx, max_hz=0): pass\n"
+                "    async with robot.streams.open('camera.left.video.h265.quarter.v1', ctx, max_hz=15): pass\n",
+                encoding="utf-8",
+            )
+            res3 = check_app(app_dir)
+            self.assertFalse(res3["ok"])
+            self.assertTrue(any("perception.bev_map.v1" in e and "10 Hz" in e for e in res3["errors"]))
+            self.assertTrue(any("sensor.bms_state.v1" in e and "10 Hz" in e for e in res3["errors"]))
+            self.assertTrue(any("navigation.odometry.v1" in e and "invalid max_hz" in e for e in res3["errors"]))
+            self.assertTrue(any("camera.left.video.h265.quarter.v1" in e and "does not support max_hz" in e for e in res3["errors"]))
+
+            # Verify HTTP naming warning (non-'web') & root-absolute frontend path error
+            (app_dir / "manifest.json").write_text(json.dumps({
+                "spec_version": "1.0.0",
+                "app_id": "bad-app",
+                "version": "1.0.0",
+                "components": {"device": {"target": "s100", "runtime": "python", "entry": "device/main.py", "dependencies": "device/requirements.lock"}},
+                "services": {"ui": {"protocol": "http", "exposure": "lan"}},
+                "compatibility": {
+                    "runtime_profile": "python310-s100-v1",
+                    "required_capabilities": ["services.http.v1"],
+                },
+            }), encoding="utf-8")
+            (app_dir / "device" / "main.py").write_text(
+                "from starlette.routing import Route\n"
+                "HTML = '<script src=\"/assets/app.js\"></script><script>fetch(\"/api/status\")</script>'\n"
+                "routes = [Route('/api/status', lambda r: None)]\n",
+                encoding="utf-8",
+            )
+            res4 = check_app(app_dir)
+            self.assertFalse(res4["ok"])
+            self.assertTrue(any("recommended to be named 'web'" in w for w in res4["warnings"]))
+            self.assertTrue(any("hardcoded root-absolute frontend URL" in e for e in res4["errors"]))
+
+            # Relative frontend paths + service name 'web' pass cleanly with zero warnings
+            (app_dir / "manifest.json").write_text(json.dumps({
+                "spec_version": "1.0.0",
+                "app_id": "bad-app",
+                "version": "1.0.0",
+                "components": {"device": {"target": "s100", "runtime": "python", "entry": "device/main.py", "dependencies": "device/requirements.lock"}},
+                "services": {"web": {"protocol": "http", "exposure": "lan"}},
+                "compatibility": {
+                    "runtime_profile": "python310-s100-v1",
+                    "required_capabilities": ["services.http.v1"],
+                },
+            }), encoding="utf-8")
+            (app_dir / "device" / "main.py").write_text(
+                "from starlette.routing import Route\n"
+                "HTML = '<script src=\"./assets/app.js\"></script><script>fetch(\"./api/status\")</script>'\n"
+                "routes = [Route('/api/status', lambda r: None)]\n",
+                encoding="utf-8",
+            )
+            res5 = check_app(app_dir)
+            self.assertTrue(res5["ok"], f"Expected clean HTTP app check, got: {res5}")
+            self.assertEqual(res5["warnings"], [])
+
+    @unittest.skipUnless(HAS_WEB_MCP_DEPS, "Install sdk/requirements-dev.lock to run real HTTP/MCP subprocess tests")
+    def test_sim_app_process_runs_unmodified_templates(self):
+        import httpx
+
+        async def run():
+            # 1. Run unmodified templates/device-web-app
+            async with SimAppProcess(REPO_ROOT / "templates" / "device-web-app") as sim_web:
+                self.assertTrue(sim_web.host.audit.ready_called)
+                sim_web.host.device.set_battery(soc_percent=77.5)
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    r_idx = await client.get(sim_web.http_url() + "/")
+                    self.assertEqual(r_idx.status_code, 200)
+                    r_st = await client.get(sim_web.http_url() + "/api/status")
+                    self.assertEqual(r_st.status_code, 200)
+                    body = r_st.json()
+                    self.assertEqual(body["battery_soc"], 77.5)
+                    self.assertEqual(body["route_state"], "registered")
+
+            # 2. Run unmodified templates/agent-mcp-app & call real MCP tools
+            async with SimAppProcess(REPO_ROOT / "templates" / "agent-mcp-app") as sim_mcp:
+                info = await sim_mcp.call_mcp_tool("app_info", {})
+                self.assertFalse(info["isError"])
+                self.assertEqual(info["structuredContent"]["app_id"], "agent-mcp-app")
+
+                start = await sim_mcp.call_mcp_tool(
+                    "light_start", {"red": 40, "green": 160, "blue": 255, "duration_ms": 2000}
+                )
+                self.assertFalse(start["isError"])
+                self.assertEqual(start["structuredContent"]["state"], "running")
+                self.assertTrue(any(op["method"] == "ear_light.set" for op in sim_mcp.host.audit.operations))
+
+                stop = await sim_mcp.call_mcp_tool("light_stop", {})
+                self.assertFalse(stop["isError"])
+                self.assertGreaterEqual(len(sim_mcp.host.audit.cancelled_tasks), 1)
+
+        asyncio.run(run())
+
+    def test_sdk_source_lockfile_and_optional_release_wheels(self):
+        src_dir = REPO_ROOT / "sdk" / "python" / "vbot_app_sdk"
+        src_files = sorted(p.name for p in src_dir.glob("*.py"))
+        self.assertEqual(len(src_files), 13)
+
+        lock_path = REPO_ROOT / "sdk" / "requirements-dev.lock"
+        lock_packages = [
+            line.split("==", 1)[0].strip()
+            for line in lock_path.read_text(encoding="utf-8").splitlines()
+            if "==" in line and not line.lstrip().startswith("#")
+        ]
+        self.assertEqual(len(lock_packages), 30)
+
+        # If binary release wheels have been downloaded locally into sdk/dist & sdk/wheels,
+        # also verify byte-for-byte parity with sdk/python/vbot_app_sdk and lockfile count.
+        sdk_wheel = REPO_ROOT / "sdk" / "dist" / "vbot_app_sdk-1.0.0-py3-none-any.whl"
+        if sdk_wheel.is_file():
+            with zipfile.ZipFile(sdk_wheel, "r") as zf:
+                wheel_py = sorted(
+                    Path(name).name
+                    for name in zf.namelist()
+                    if name.startswith("vbot_app_sdk/") and name.endswith(".py")
+                )
+                self.assertEqual(wheel_py, src_files)
+                for name in src_files:
+                    self.assertEqual(
+                        zf.read(f"vbot_app_sdk/{name}"),
+                        (src_dir / name).read_bytes(),
+                        f"SDK wheel differs from source for {name}",
+                    )
+
+        wheels_dir = REPO_ROOT / "sdk" / "wheels"
+        if wheels_dir.is_dir():
+            wheel_files = sorted(wheels_dir.glob("*.whl"))
+            if wheel_files:
+                self.assertEqual(len(wheel_files), 30, f"Expected 30 offline wheels, found {len(wheel_files)}")
+
+    def test_all_readmes_are_bilingual_paired(self):
+        en_readmes = sorted(p for p in REPO_ROOT.rglob("README.md") if ".git" not in p.parts)
+        zh_readmes = sorted(p for p in REPO_ROOT.rglob("README.zh-CN.md") if ".git" not in p.parts)
+        self.assertGreaterEqual(len(en_readmes), 10)
+        self.assertEqual(
+            [p.parent for p in en_readmes],
+            [p.parent for p in zh_readmes],
+            "Every README.md must have a sibling README.zh-CN.md (and vice versa)",
+        )
+
+        for en_path, zh_path in zip(en_readmes, zh_readmes):
+            en_text = en_path.read_text(encoding="utf-8")
+            zh_text = zh_path.read_text(encoding="utf-8")
+            self.assertIn("README.zh-CN.md", en_text, f"{en_path} missing link to README.zh-CN.md")
+            self.assertIn("README.md", zh_text, f"{zh_path} missing link to README.md")
+            zh_chars_in_zh = len(re.findall(r"[\u4e00-\u9fff]", zh_text))
+            zh_chars_in_en = len(re.findall(r"[\u4e00-\u9fff]", en_text))
+            self.assertGreater(zh_chars_in_zh, 10, f"{zh_path} should contain Chinese content")
+            self.assertLessEqual(zh_chars_in_en, 10, f"{en_path} should remain English (found {zh_chars_in_en} CJK chars)")
+
+        # Check paired top-level & docs companions
+        for en_rel, zh_rel in (
+            ("AGENTS.md", "AGENTS.zh-CN.md"),
+            ("CHANGELOG.md", "CHANGELOG.zh-CN.md"),
+            ("docs/compatibility.md", "docs/compatibility.zh-CN.md"),
+        ):
+            en_text = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
+            zh_text = (REPO_ROOT / zh_rel).read_text(encoding="utf-8")
+            self.assertIn(Path(zh_rel).name, en_text)
+            self.assertIn(Path(en_rel).name, zh_text)
+
+
+if __name__ == "__main__":
+    unittest.main()

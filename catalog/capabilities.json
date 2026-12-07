@@ -1,0 +1,671 @@
+{
+  "spec_version": "1.0.0",
+  "sdk_version": "1.0.0",
+  "runtime_profiles": [
+    "python310-s100-v1",
+    "agent-content-v1"
+  ],
+  "resource_profiles": [
+    "device-state-small-v1",
+    "audio-small-v1",
+    "perception-small-v1"
+  ],
+  "capabilities": [
+    {
+      "id": "robot.teleop.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.teleop.session() (set / move_for / stop / state / release)",
+      "recipe": "recipes/09-teleop-joystick-control/recipe.py",
+      "guide_section": "3.17"
+    },
+    {
+      "id": "video.file.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.video.play_file()",
+      "recipe": "recipes/04-screen-slideshow-and-video/recipe.py",
+      "guide_section": "3.7"
+    },
+    {
+      "id": "display.image.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.screen.show_image()",
+      "recipe": "recipes/04-screen-slideshow-and-video/recipe.py",
+      "guide_section": "3.6"
+    },
+    {
+      "id": "display.image.animated.v1",
+      "kind": "control",
+      "requires": [
+        "display.image.v1"
+      ],
+      "sdk_entry": "robot.screen.show_image() / show_slideshow() (GIF)",
+      "recipe": "recipes/04-screen-slideshow-and-video/recipe.py",
+      "guide_section": "3.6"
+    },
+    {
+      "id": "display.slideshow.v1",
+      "kind": "control",
+      "requires": [
+        "display.image.v1"
+      ],
+      "sdk_entry": "robot.screen.show_slideshow()",
+      "recipe": "recipes/04-screen-slideshow-and-video/recipe.py",
+      "guide_section": "3.6"
+    },
+    {
+      "id": "display.transition.v1",
+      "kind": "control",
+      "requires": [
+        "display.image.v1"
+      ],
+      "sdk_entry": "Transition(crossfade|fade_black|slide)",
+      "recipe": "recipes/04-screen-slideshow-and-video/recipe.py",
+      "guide_section": "3.6"
+    },
+    {
+      "id": "audio.focus.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "AudioSession.focus_state() / watch_focus()",
+      "recipe": "recipes/02-tts-and-pcm-streaming/recipe.py",
+      "guide_section": "3.3"
+    },
+    {
+      "id": "audio.file.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.audio.play_file()",
+      "recipe": "recipes/03-usb-music-web-player/recipe.py",
+      "guide_section": "3.5"
+    },
+    {
+      "id": "audio.file.continue.v1",
+      "kind": "control",
+      "requires": [
+        "audio.file.v1"
+      ],
+      "sdk_entry": "FilePlayback.play_next_if_uninterrupted()",
+      "recipe": "recipes/03-usb-music-web-player/recipe.py",
+      "guide_section": "3.5"
+    },
+    {
+      "id": "audio.file.volume.v1",
+      "kind": "control",
+      "requires": [
+        "audio.file.v1"
+      ],
+      "sdk_entry": "robot.audio.set_file_volume()",
+      "recipe": "recipes/03-usb-music-web-player/recipe.py",
+      "guide_section": "3.5"
+    },
+    {
+      "id": "tts.speak.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.speak()",
+      "recipe": "recipes/02-tts-and-pcm-streaming/recipe.py",
+      "guide_section": "3.3"
+    },
+    {
+      "id": "audio.session.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.open_audio()",
+      "recipe": "recipes/02-tts-and-pcm-streaming/recipe.py",
+      "guide_section": "3.3"
+    },
+    {
+      "id": "robot.operations.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.actions / expression / ear_light / motion",
+      "recipe": "recipes/01-actions-expression-earlight/recipe.py",
+      "guide_section": "3.2"
+    },
+    {
+      "id": "audio.position.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "AudioSession.state() playback cursor",
+      "recipe": "recipes/02-tts-and-pcm-streaming/recipe.py",
+      "guide_section": "3.3"
+    },
+    {
+      "id": "input.interrupt.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.watch_input() / robot.input_state()",
+      "recipe": "recipes/01-actions-expression-earlight/recipe.py",
+      "guide_section": "3.2"
+    },
+    {
+      "id": "robot.operations.loop.v1",
+      "kind": "control",
+      "requires": [
+        "robot.operations.v1"
+      ],
+      "sdk_entry": "robot.actions.play(..., repeat_for_ms=...)",
+      "recipe": "recipes/01-actions-expression-earlight/recipe.py",
+      "guide_section": "3.2"
+    },
+    {
+      "id": "device.data.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "robot.data.* and typed state/event/query readers",
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.12"
+    },
+    {
+      "id": "device.streams.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "robot.streams.open() and camera/audio input streams",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.12"
+    },
+    {
+      "id": "codec.vpu.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "Direct S100 hardware VPU (/dev/vpu, /dev/ion, libmultimedia)",
+      "recipe": "recipes/08-s100-vpu-h265-decode/recipe.py",
+      "guide_section": "3.16"
+    },
+    {
+      "id": "storage.usb.read.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "robot.storage.usb.snapshot() / watch() / list_files()",
+      "recipe": "recipes/03-usb-music-web-player/recipe.py",
+      "guide_section": "3.4"
+    },
+    {
+      "id": "network.internet.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "Sandbox IPv4 TCP/UDP outbound (httpx/urllib/socket)",
+      "recipe": "recipes/07-internet-and-mcp-agent/recipe.py",
+      "guide_section": "3.15"
+    },
+    {
+      "id": "storage.usb.file_read.v1",
+      "kind": "platform",
+      "requires": [
+        "storage.usb.read.v1"
+      ],
+      "sdk_entry": "robot.storage.usb.read() / iter_bytes()",
+      "recipe": "recipes/03-usb-music-web-player/recipe.py",
+      "guide_section": "3.4"
+    },
+    {
+      "id": "services.http.v1",
+      "kind": "platform",
+      "requires": [],
+      "sdk_entry": "Public LAN HTTP service (runtime.services['web'])",
+      "recommended_for": "Name the public HTTP service 'web' (/apps/<app_id>/web/); serve HTML entry on GET /, static files on /assets/*, backend JSON/SSE on /api/*, and always use relative ./api/* and ./assets/* URLs in frontend code",
+      "recipe": "templates/device-web-app/device/main.py",
+      "guide_section": "3.14"
+    },
+    {
+      "id": "services.http.state.v1",
+      "kind": "platform",
+      "requires": [
+        "services.http.v1"
+      ],
+      "sdk_entry": "runtime.service_state(name)",
+      "recipe": "templates/device-web-app/device/main.py",
+      "guide_section": "3.14"
+    },
+    {
+      "id": "sensor.bms_state.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.battery.get() / watch()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 10,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "navigation.odometry.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.odometry.get() / watch()",
+      "rate_bytes_per_sec": 262144,
+      "burst_bytes": 262144,
+      "max_hz": 100,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "motion.state.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.motion.state.get() / watch()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 10,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "remote.state.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.remote.state.get() / watch()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 20,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "input.touch.v1",
+      "kind": "event",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.input.touch.events()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 100,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.9"
+    },
+    {
+      "id": "input.buttons.v1",
+      "kind": "event",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.input.buttons.events()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 100,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.9"
+    },
+    {
+      "id": "location.geographic.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.location.get() / watch()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 10,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "camera.left.calibration.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.camera.calibration.get(camera=Camera.LEFT)",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 2,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.10"
+    },
+    {
+      "id": "camera.right.calibration.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.camera.calibration.get(camera=Camera.RIGHT)",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 2,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.10"
+    },
+    {
+      "id": "perception.detections2d.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.vision.detections.get() / watch()",
+      "rate_bytes_per_sec": 262144,
+      "burst_bytes": 262144,
+      "max_hz": 30,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.8"
+    },
+    {
+      "id": "perception.poses.v1",
+      "kind": "event",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.vision.poses.events()",
+      "rate_bytes_per_sec": 131072,
+      "burst_bytes": 262144,
+      "max_hz": 30,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.9"
+    },
+    {
+      "id": "perception.bev_map.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.vision.open_bev_map(ctx, max_hz=None)",
+      "rate_bytes_per_sec": 524288,
+      "burst_bytes": 1048576,
+      "max_hz": 10,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Local 2D LiDAR BEV occupancy/height grid in base_link (128x128 uint8 bev-max-z-u8; 0 means no return in height band, not proven drivable ground)",
+      "recipe": "recipes/10-bev-map-and-depth-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "perception.depth.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.vision.open_depth(ctx, max_hz=None)",
+      "rate_bytes_per_sec": 3145728,
+      "burst_bytes": 4194304,
+      "max_hz": 10,
+      "supports_max_hz_downsample": true,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Rectified stereo_right 16UC1 metric depth stream (little-endian mm, 0 = invalid) with nullable camera_calibration (intrinsics and camera_to_body extrinsic)",
+      "recipe": "recipes/10-bev-map-and-depth-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.left.video.h265.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.LEFT, profile='full')",
+      "rate_bytes_per_sec": 3145728,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.left.video.h265.half.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.LEFT, profile='half')",
+      "rate_bytes_per_sec": 1048576,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.left.video.h265.quarter.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.LEFT, profile='quarter')",
+      "rate_bytes_per_sec": 524288,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.right.video.h265.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.RIGHT, profile='full')",
+      "rate_bytes_per_sec": 3145728,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.right.video.h265.half.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.RIGHT, profile='half')",
+      "rate_bytes_per_sec": 1048576,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "camera.right.video.h265.quarter.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.open_video(camera=Camera.RIGHT, profile='quarter')",
+      "rate_bytes_per_sec": 524288,
+      "burst_bytes": 8388608,
+      "max_hz": 60,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Continuous video, live streaming, recording, and high-FPS visual tasks (pair with codec.vpu.v1 for S100 hardware decoding when raw pixel frames are needed)",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "system.firmware_version.motor.v1",
+      "kind": "query",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.system.motor_firmware.get()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 0,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "query"
+      ],
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.10"
+    },
+    {
+      "id": "camera.jpeg.v1",
+      "kind": "bounded_result",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.camera.capture_jpeg()",
+      "rate_bytes_per_sec": 4194304,
+      "burst_bytes": 4243516,
+      "max_hz": 1,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "capture",
+        "state",
+        "close"
+      ],
+      "recommended_for": "Photo, snapshot, and low-frequency still-image capture apps (1 Hz limit); do not use to emulate continuous video",
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "speech.events.v1",
+      "kind": "event",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.speech.events()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 100,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "subscribe"
+      ],
+      "recipe": "recipes/05-sensors-and-events-monitor/recipe.py",
+      "guide_section": "3.9"
+    },
+    {
+      "id": "audio.microphone.v1",
+      "kind": "continuous_media",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.audio.microphone.open()",
+      "rate_bytes_per_sec": 524288,
+      "burst_bytes": 1048576,
+      "max_hz": 100,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    },
+    {
+      "id": "audio.remote.utterances.v1",
+      "kind": "utterances",
+      "requires": [
+        "device.streams.v1"
+      ],
+      "sdk_entry": "robot.audio.remote.utterances()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 1048576,
+      "max_hz": 1,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "open",
+        "state",
+        "close"
+      ],
+      "recipe": "recipes/06-camera-and-audio-streams/recipe.py",
+      "guide_section": "3.11"
+    }
+  ]
+}

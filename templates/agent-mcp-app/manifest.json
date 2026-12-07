@@ -1,0 +1,51 @@
+{
+  "spec_version": "1.0.0",
+  "app_id": "agent-mcp-app",
+  "version": "1.0.0",
+  "display": {
+    "name": "机器人互动示例",
+    "description": "Device + Agent（内部 MCP + Skill）标准应用模板"
+  },
+  "components": {
+    "device": {
+      "target": "s100",
+      "runtime": "python",
+      "entry": "device/main.py",
+      "dependencies": "device/requirements.lock"
+    },
+    "agent": {
+      "skills": [
+        "agent/skills/agent-mcp-app"
+      ],
+      "internal_mcp": {
+        "service": "agent-mcp-app-mcp",
+        "path": "/mcp",
+        "contract": "contracts/mcp-tools.json"
+      }
+    }
+  },
+  "services": {
+    "agent-mcp-app-mcp": {
+      "protocol": "streamable-http",
+      "allowed_callers": [
+        "platform.harness"
+      ]
+    }
+  },
+  "compatibility": {
+    "runtime_profile": "python310-s100-v1",
+    "required_capabilities": [
+      "robot.operations.v1"
+    ],
+    "optional_capabilities": [
+      "tts.speak.v1"
+    ]
+  },
+  "limits": {
+    "resource_profile": "audio-small-v1"
+  },
+  "data": {
+    "schema_version": 1,
+    "private_directory": true
+  }
+}

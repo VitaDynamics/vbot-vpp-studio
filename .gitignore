@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.vbot
+.pytest_cache/
+apps/*
+!apps/.gitkeep
+dist/*
+!dist/.gitkeep
+sdk/dist/
+sdk/wheels/

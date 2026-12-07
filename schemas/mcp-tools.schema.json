@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vitadynamics.dev/schemas/vpp/mcp-tools.schema.json",
+  "title": "VPP Internal MCP Tool Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tools"],
+  "properties": {
+    "tools": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description", "inputSchema"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,47}$" },
+          "description": { "type": "string", "minLength": 1 },
+          "inputSchema": {
+            "type": "object",
+            "required": ["type", "additionalProperties"],
+            "properties": {
+              "type": { "const": "object" },
+              "additionalProperties": { "const": false }
+            }
+          },
+          "outputSchema": {
+            "type": "object",
+            "required": ["type"],
+            "properties": {
+              "type": { "const": "object" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+name: Mirror to Tencent CNB
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  release:
+    types:
+      - published
+      - edited
+  workflow_dispatch:
+    inputs:
+      sync_tag:
+        description: "Optional specific release tag to sync (leave empty to sync all published releases)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-tencent-cnb
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push main branch and tags to Tencent CNB
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          CNB_REPO_URL: ${{ secrets.CNB_REPO_URL }}
+        run: |
+          set -euo pipefail
+          RAW="${CNB_REPO_URL:-https://cnb.cool/Vbot/vbot-vpp-studio.git}"
+          RAW="${RAW#https://}"
+          RAW="${RAW#http://}"
+          RAW="${RAW%/}"
+          case "$RAW" in
+            *.git) REMOTE_PATH="$RAW" ;;
+            *)     REMOTE_PATH="${RAW}.git" ;;
+          esac
+
+          git fetch origin main --tags --prune-tags --force
+          git remote remove cnb 2>/dev/null || true
+          git remote add cnb "https://cnb:${CNB_TOKEN}@${REMOTE_PATH}"
+          git push cnb refs/remotes/origin/main:refs/heads/main --force
+          git push cnb --tags --force
+
+      - name: Sync GitHub Releases and binary assets to Tencent CNB
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
+          CNB_REPO_URL: ${{ secrets.CNB_REPO_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SYNC_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.sync_tag) }}
+        run: |
+          python3 tools/ci/sync_cnb_release.py
+
+      - name: Prune stale tags on Tencent CNB (after stale Releases are removed)
+        if: github.event_name == 'workflow_dispatch' && inputs.sync_tag == ''
+        run: |
+          git push cnb --prune --force "refs/tags/*:refs/tags/*"

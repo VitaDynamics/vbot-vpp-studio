@@ -1,0 +1,21 @@
+{
+  "spec_version": "1.0.0",
+  "app_id": "skill-only-app",
+  "version": "1.0.0",
+  "display": {
+    "name": "纯 Skill 编排示例",
+    "description": "纯 Agent 内容包模板（不启动 Python 进程）"
+  },
+  "components": {
+    "agent": {
+      "skills": [
+        "agent/skills/skill-only-app"
+      ]
+    }
+  },
+  "compatibility": {
+    "runtime_profile": "agent-content-v1",
+    "required_capabilities": [],
+    "optional_capabilities": []
+  }
+}

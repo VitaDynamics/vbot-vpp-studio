@@ -1,0 +1,30 @@
+---
+name: vpp-app-verify
+description: Verify a VPP 1.0.0 application end-to-end using static capability checks, local simulator/mock_runtime tests (including fault and event injection), .vbot packaging, and strict package validation.
+---
+
+# VPP App Verify
+
+Run all four verification gates before reporting completion:
+
+1. **Static pre-flight check** (catches missing capabilities, syntax errors, Skill frontmatter mismatches):
+   ```bash
+   python3 tools/cli/vpp_dev.py check apps/<app_id>
+   ```
+2. **Local simulator functional test** (runs the unmodified app against `MockVppHost` with strict capability enforcement):
+   - For MCP apps:
+     ```bash
+     python3 tools/cli/vpp_dev.py sim apps/<app_id> --call <tool_name> --arguments '{}'
+     ```
+   - For Device Web / Sensor / Media apps, write a focused `unittest` test using `simulator.mock_runtime.MockVppHost` and `SimAppProcess`:
+     - Verify `host.audit.ready_called` / HTTP `GET /` returns `< 500`.
+     - Inject virtual events (`host.device.set_battery(...)`, `emit_touch()`, `mount_usb(...)`, `preempt_audio_focus()`, `set_screen_covered(True)`) and assert business reactions and cleanup.
+3. **Package into `.vbot`**:
+   ```bash
+   python3 tools/cli/vpp_dev.py pack-app apps/<app_id> --output dist/<app_id>-1.0.0.vbot
+   ```
+4. **Validate the `.vbot` archive**:
+   ```bash
+   python3 tools/cli/vpp_dev.py validate dist/<app_id>-1.0.0.vbot
+   ```
+   Confirm `"ok": true` in output and record file size + `sha256sum`.
