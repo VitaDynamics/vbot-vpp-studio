@@ -1,0 +1,12 @@
+{
+  "name": "obstacle_approach_and_teleop_preempt",
+  "description": "Front BEV obstacle approaches from 2.0 m to 0.55 m, depth calibration drops to None (degraded), and manual controller preempts teleop.",
+  "steps": [
+    { "at_ms": 0,   "action": "posture",        "params": { "posture": "STANDING", "motion": "IDLE" } },
+    { "at_ms": 50,  "action": "bev_obstacle",   "params": { "x_m": 2.0, "y_m": 0.0, "height_m": 0.40 } },
+    { "at_ms": 150, "action": "depth_distance", "params": { "distance_mm": 1200 } },
+    { "at_ms": 250, "action": "bev_obstacle",   "params": { "x_m": 0.55, "y_m": 0.05, "height_m": 0.45 } },
+    { "at_ms": 350, "action": "depth_calib",    "params": { "enabled": false } },
+    { "at_ms": 450, "action": "teleop_preempt", "params": { "reason": "manual_override" } }
+  ]
+}

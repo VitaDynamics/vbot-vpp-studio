@@ -5,6 +5,7 @@ import asyncio
 from dataclasses import dataclass, field
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import struct
@@ -31,6 +32,41 @@ def wall_ns() -> int:
     return time.time_ns()
 
 
+class DataPace:
+    """Fractional max_hz sampler mirroring the device host DataPace schedule.
+
+    Allows samples up to min(period/4, 25 ms) ahead of schedule and resyncs
+    after genuine idle gaps (> 0.6 * period) to prevent burst catch-ups.
+    """
+
+    def __init__(self) -> None:
+        self.next_due: float = 0.0
+
+    @staticmethod
+    def period(max_hz: float) -> float:
+        if not (max_hz > 0.0) or not math.isfinite(max_hz):
+            return 0.0
+        return min(1.0 / max_hz, 3.15576e9)
+
+    def should_skip(self, max_hz: float, now: float) -> bool:
+        if self.next_due == 0.0 or self.next_due <= now:
+            return False
+        p = self.period(max_hz)
+        if p <= 0.0:
+            return False
+        slack = min(p / 4.0, 0.025)
+        return (self.next_due - now) > slack
+
+    def record(self, max_hz: float, now: float) -> None:
+        p = self.period(max_hz)
+        if p <= 0.0:
+            return
+        max_lag = 0.6 * p
+        resync = self.next_due == 0.0 or (now > self.next_due and (now - self.next_due) > max_lag)
+        base = now if resync else self.next_due
+        self.next_due = base + p
+
+
 @dataclass
 class AuditLog:
     """Observable record of all SDK side effects during a simulation run."""
@@ -44,6 +80,34 @@ class AuditLog:
     screen_contents: dict[str, dict[str, Any]] = field(default_factory=dict)
     video_playbacks: dict[str, dict[str, Any]] = field(default_factory=dict)
     teleop_sessions: dict[str, dict[str, Any]] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+    timeline: list[dict[str, Any]] = field(default_factory=list)
+    _listeners: list[Callable[[dict[str, Any]], None]] = field(default_factory=list, repr=False)
+
+    def record_event(self, kind: str, summary: str, **detail: Any) -> dict[str, Any]:
+        ev = {
+            "seq": len(self.timeline) + 1,
+            "ts_ns": wall_ns(),
+            "kind": kind,
+            "summary": summary,
+            "detail": detail,
+        }
+        self.timeline.append(ev)
+        if len(self.timeline) > 500:
+            del self.timeline[:-500]
+        for cb in list(self._listeners):
+            try:
+                cb(ev)
+            except Exception:
+                pass
+        return ev
+
+    def register_listener(self, cb: Callable[[dict[str, Any]], None]) -> None:
+        self._listeners.append(cb)
+
+    def unregister_listener(self, cb: Callable[[dict[str, Any]], None]) -> None:
+        if cb in self._listeners:
+            self._listeners.remove(cb)
 
 
 class VirtualDeviceState:
@@ -156,16 +220,25 @@ class VirtualDeviceState:
         self.default_mic_pcm: bytes = b"\x00" * (320 * 6 * 2)
         # Default 1-second ADPCM utterance (63 frames * 131 bytes)
         self.default_remote_adpcm: bytes = b"\x11" * (63 * 131)
+        # Fault injection & live visual-debugger state
+        self.unavailable_sources: dict[str, str] = {}
+        self.robot_pose: dict[str, float] = {"x": 0.0, "y": 0.0, "yaw": 0.0}
+        self.pose_history: list[dict[str, float]] = [{"x": 0.0, "y": 0.0, "yaw": 0.0}]
+        # World-frame obstacle list: (world_x, world_y, half_extent_m, height_m)
+        self.world_obstacles: list[tuple[float, float, float, float]] = [(1.25, 0.05, 0.24, 0.345)]
+        # Live hardware output mirror (for web_preview visual debugger)
+        self.active_ear_light: dict[str, Any] = {
+            "mode": "OFF", "red": 0, "green": 0, "blue": 0, "brightness": 0, "speed": 1.0,
+        }
+        self.active_action: dict[str, Any] | None = None
+        self.active_expression: dict[str, Any] | None = None
+        self.active_head: dict[str, float] = {"pitch": 0.0, "yaw": 0.0}
+        self.current_screen_image: tuple[bytes, str] | None = None  # (raw_bytes, content_type)
         # Default 128x128 BEV max-z uint8 grid (base_link, 0.1m XY resolution, 0.01m Z resolution)
-        bev_buf = bytearray(128 * 128)
-        for r in range(74, 79):
-            for c in range(62, 67):
-                bev_buf[r * 128 + c] = 35  # ~0.34 m obstacle directly ahead (~1.0–1.5 m)
-        self.default_bev_map: bytes = bytes(bev_buf)
+        self.default_bev_map: bytes = self.render_bev_from_obstacles()
         # Default 640x480 16UC1 little-endian depth map (mm; 0 = invalid on outer border, 1500 mm inside)
-        depth_row_zero = b"\x00\x00" * 640
-        depth_row_mid = (b"\x00\x00" * 8) + (struct.pack("<H", 1500) * (640 - 16)) + (b"\x00\x00" * 8)
-        self.default_depth_map: bytes = (depth_row_zero * 8) + (depth_row_mid * (480 - 16)) + (depth_row_zero * 8)
+        self.default_depth_mm: int = 1500
+        self.default_depth_map: bytes = self._build_depth_map(1500)
         self.default_depth_calibration: dict[str, Any] | None = {
             "camera_label": "stereo_right",
             "rectified": True,
@@ -697,3 +770,98 @@ class VirtualDeviceState:
     def preempt_teleop(self, reason: str = "manual_override") -> None:
         for cb in list(self._teleop_preempt_listeners):
             cb(reason)
+
+    # ---- Phase 2: Kinematics, dynamic BEV/Depth synthesis & source fault injection ----
+
+    @staticmethod
+    def _build_depth_map(depth_mm: int, width: int = 640, height: int = 480) -> bytes:
+        clamped = max(0, min(65535, int(depth_mm)))
+        row_zero = b"\x00\x00" * width
+        row_mid = (b"\x00\x00" * 8) + (struct.pack("<H", clamped) * (width - 16)) + (b"\x00\x00" * 8)
+        return (row_zero * 8) + (row_mid * (height - 16)) + (row_zero * 8)
+
+    def render_bev_from_obstacles(
+        self,
+        *,
+        width: int = 128,
+        height: int = 128,
+        resolution_m: float = 0.1,
+        z_resolution_m: float = 0.01,
+        x_min_m: float = -6.4,
+        y_min_m: float = -6.4,
+        z_min_m: float = 0.0,
+    ) -> bytes:
+        """Project world obstacles into base_link 128x128 max-z uint8 grid."""
+        buf = bytearray(width * height)
+        rx = self.robot_pose["x"]
+        ry = self.robot_pose["y"]
+        yaw = self.robot_pose["yaw"]
+        cos_y = math.cos(-yaw)
+        sin_y = math.sin(-yaw)
+
+        for ox, oy, half_ext, h_m in self.world_obstacles:
+            dx = ox - rx
+            dy = oy - ry
+            # Rotate into robot base_link frame (+X forward, +Y left)
+            bx = cos_y * dx - sin_y * dy
+            by = sin_y * dx + cos_y * dy
+            level = max(1, min(64, int(round((h_m - z_min_m) / z_resolution_m + 0.5))))
+            r_min = max(0, int(math.floor((bx - half_ext - x_min_m) / resolution_m)))
+            r_max = min(height - 1, int(math.floor((bx + half_ext - x_min_m) / resolution_m)))
+            c_min = max(0, int(math.floor((by - half_ext - y_min_m) / resolution_m)))
+            c_max = min(width - 1, int(math.floor((by + half_ext - y_min_m) / resolution_m)))
+            for r in range(r_min, r_max + 1):
+                row_off = r * width
+                for c in range(c_min, c_max + 1):
+                    if level > buf[row_off + c]:
+                        buf[row_off + c] = level
+        return bytes(buf)
+
+    def set_bev_obstacle(self, x_m: float, y_m: float, *, height_m: float = 0.345, half_extent_m: float = 0.24) -> None:
+        self.world_obstacles = [(float(x_m), float(y_m), float(half_extent_m), float(height_m))]
+        self.default_bev_map = self.render_bev_from_obstacles()
+        self.push_bev_map()
+
+    def set_depth_distance_mm(self, depth_mm: int) -> None:
+        self.default_depth_mm = max(0, min(65535, int(depth_mm)))
+        self.default_depth_map = self._build_depth_map(self.default_depth_mm)
+        self.push_depth_frame()
+
+    def set_depth_calibration(self, calibration: dict[str, Any] | None) -> None:
+        self.default_depth_calibration = calibration
+        self.push_depth_frame()
+
+    def inject_source_fault(self, capability: str, code: str = "NO_DATA") -> None:
+        self.unavailable_sources[capability] = code
+
+    def clear_source_fault(self, capability: str) -> None:
+        self.unavailable_sources.pop(capability, None)
+
+    def apply_teleop_step(self, vx: float, vy: float, wz: float, dt: float) -> dict[str, float]:
+        """Integrate normalized joystick input into 2D odometry and refresh base_link BEV."""
+        dt = max(0.0, min(dt, 0.5))
+        lin_x = vx * 0.8  # m/s scale
+        lin_y = vy * 0.5  # m/s scale
+        ang_z = wz * 1.2  # rad/s scale
+        yaw = self.robot_pose["yaw"]
+        self.robot_pose["x"] += (lin_x * math.cos(yaw) - lin_y * math.sin(yaw)) * dt
+        self.robot_pose["y"] += (lin_x * math.sin(yaw) + lin_y * math.cos(yaw)) * dt
+        self.robot_pose["yaw"] = math.atan2(math.sin(yaw + ang_z * dt), math.cos(yaw + ang_z * dt))
+        snap = {
+            "x": round(self.robot_pose["x"], 4),
+            "y": round(self.robot_pose["y"], 4),
+            "yaw": round(self.robot_pose["yaw"], 4),
+        }
+        self.pose_history.append(snap)
+        if len(self.pose_history) > 300:
+            del self.pose_history[:-300]
+        self.set_odometry(
+            x=self.robot_pose["x"],
+            y=self.robot_pose["y"],
+            z=0.35,
+            vx=lin_x,
+            vy=lin_y,
+            wz=ang_z,
+        )
+        self.default_bev_map = self.render_bev_from_obstacles()
+        return snap

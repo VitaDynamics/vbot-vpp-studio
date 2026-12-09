@@ -19,7 +19,7 @@ from typing import Any
 import uuid
 import wave
 
-from .state import AuditLog, VirtualDeviceState, now_ns, wall_ns
+from .state import AuditLog, DataPace, VirtualDeviceState, now_ns, wall_ns
 
 _VPD2_HEADER = struct.Struct("!4sIIII16sQQII")
 _VPCM_HEADER = struct.Struct("!4sQI")
@@ -78,6 +78,12 @@ class MockVppHost:
         enforce_capabilities: bool = True,
         network_effective: bool = True,
         file_playback_speed: float = 1.0,
+        stream_tick_hz: float = 0.0,
+        teleop_zero_timeout_s: float = 0.2,
+        teleop_disconnect_timeout_s: float = 1.0,
+        teleop_idle_release_s: float = 30.0,
+        max_run_streams: int = 4,
+        max_run_subscriptions: int = 8,
     ) -> None:
         self._by_id, self._all_caps = _load_known_caps()
         self.app_dir = Path(app_dir).resolve() if app_dir else None
@@ -98,6 +104,13 @@ class MockVppHost:
         self.enforce_capabilities = enforce_capabilities
         self.network_effective = network_effective
         self.file_playback_speed = file_playback_speed
+        self.stream_tick_hz = float(stream_tick_hz)
+        self.teleop_zero_timeout_s = float(teleop_zero_timeout_s)
+        self.teleop_disconnect_timeout_s = float(teleop_disconnect_timeout_s)
+        self.teleop_idle_release_s = float(teleop_idle_release_s)
+        self.max_run_streams = int(max_run_streams)
+        self.max_run_subscriptions = int(max_run_subscriptions)
+        self.resource_profile: str = str(self.manifest.get("limits", {}).get("resource_profile", ""))
 
         self.app_id: str = self.manifest.get("app_id", "sim-app")
         self.app_version: str = self.manifest.get("version", "1.0.0")
@@ -107,6 +120,14 @@ class MockVppHost:
 
         self.device = VirtualDeviceState()
         self.audit = AuditLog()
+        if self.resource_profile == "device-state-small-v1" and (
+            "camera.jpeg.v1" in self.declared_capabilities
+            or "perception.depth.v1" in self.declared_capabilities
+            or any(".video.h265" in c for c in self.declared_capabilities)
+        ):
+            self.audit.warnings.append(
+                "limits.resource_profile='device-state-small-v1' (2 MiB/s quota) is undersized for JPEG/H.265/depth; use 'perception-small-v1'"
+            )
 
         self._tmp: tempfile.TemporaryDirectory | None = None
         self.work_dir: Path | None = None
@@ -488,6 +509,7 @@ class MockVppHost:
             if not isinstance(text, str) or not text.strip() or len(text) > 80:
                 raise _SimError("BAD_REQUEST", "TTS text must be 1..80 non-blank characters")
             self.audit.speeches.append({"task_id": task_id, "text": text, "ts_ns": now_ns()})
+            self.audit.record_event("tts", f"TTS: {text}", task_id=task_id, text=text)
             await asyncio.sleep(0.01)
             return {"state": "played", "task_id": task_id}
 
@@ -608,6 +630,33 @@ class MockVppHost:
         }
         self._operations[op_id] = record
         self.audit.operations.append(record)
+        self.audit.record_event("operation", f"{op_method} {args}", method=op_method, arguments=args, task_id=task_id)
+        if op_method == "ear_light.set":
+            self.device.active_ear_light = {
+                "mode": args.get("mode", "FIXEDCOLOR"),
+                "red": args.get("red", 0),
+                "green": args.get("green", 0),
+                "blue": args.get("blue", 0),
+                "brightness": args.get("brightness", 255),
+                "speed": args.get("speed", 1),
+                "duration_ms": args.get("duration_ms", 10000),
+            }
+        elif op_method == "action.play":
+            self.device.active_action = {
+                "name": args.get("name"),
+                "components": args.get("components", "all"),
+                "repeat_for_ms": args.get("repeat_for_ms"),
+            }
+        elif op_method == "expression.show":
+            self.device.active_expression = {
+                "name": args.get("expression"),
+                "duration_ms": args.get("duration_ms", 10000),
+            }
+        elif op_method == "motion.head":
+            self.device.active_head = {
+                "pitch": float(args.get("pitch", 0.0)),
+                "yaw": float(args.get("yaw", 0.0)),
+            }
 
         # Auto-complete short operations quickly in simulator so op.wait() settles smoothly
         delay_ms = min(args.get("duration_ms", args.get("repeat_for_ms", 50)), 80)
@@ -1160,8 +1209,10 @@ class MockVppHost:
                     raise _SimError("BUSY", "stop active video before showing screen images")
 
             cid = params["content_id"]
+            first_resolved: bytes | Path | None = None
             if action == "show_image":
                 resolved = self._resolve_media_source(params["source"], allow_bytes=True, content_id=cid, index=0)
+                first_resolved = resolved
                 animated = self._is_gif(resolved)
                 if animated:
                     self._require_cap("display.image.animated.v1")
@@ -1174,11 +1225,24 @@ class MockVppHost:
                 animated = False
                 for idx, slide in enumerate(slides):
                     resolved = self._resolve_media_source(slide["source"], allow_bytes=True, content_id=cid, index=idx)
+                    if first_resolved is None:
+                        first_resolved = resolved
                     if self._is_gif(resolved):
                         self._require_cap("display.image.animated.v1")
                         animated = True
                 slide_count = len(slides)
                 interval_ms = params["interval_ms"]
+
+            if first_resolved is not None:
+                raw_img = first_resolved if isinstance(first_resolved, bytes) else first_resolved.read_bytes()
+                if raw_img[:6] in (b"GIF87a", b"GIF89a"):
+                    mime = "image/gif"
+                elif raw_img[:8] == b"\x89PNG\r\n\x1a\n":
+                    mime = "image/png"
+                else:
+                    mime = "image/jpeg"
+                self.device.current_screen_image = (raw_img, mime)
+            self.audit.record_event("screen", f"{action} slides={slide_count}", content_id=cid, action=action, slides=slide_count)
 
             if self._active_screen_id and self._active_screen_id in self._screen_contents:
                 old = self._screen_contents[self._active_screen_id]
@@ -1434,6 +1498,9 @@ class MockVppHost:
         if action == "get":
             cap = params.get("capability", "")
             self._require_data_cap(cap, is_stream=False)
+            fault = self.device.unavailable_sources.get(cap)
+            if fault:
+                raise _SimError(fault, f"injected source fault ({fault}) for {cap}")
             rec = self.device.get_state_record(cap)
             if rec is None:
                 raise _SimError("NO_DATA", f"no data available for {cap}")
@@ -1463,6 +1530,9 @@ class MockVppHost:
             cap = params.get("capability", "")
             self._require_data_cap(cap, is_stream=False)
             max_hz = self._validate_max_hz(cap, params.get("max_hz"))
+            active_subs = sum(1 for s in self._subscriptions.values() if not s["closed"])
+            if active_subs >= self.max_run_subscriptions:
+                raise _SimError("RESOURCE_EXHAUSTED", "run receive-session quota reached")
             stream_id = uuid.uuid4().hex
             attach_cred = uuid.uuid4().hex
             sub = {
@@ -1473,6 +1543,7 @@ class MockVppHost:
                 "sequence": 0,
                 "event_sequence": 0,
                 "max_hz": max_hz,
+                "pace": DataPace(),
                 "delivery": params.get("delivery"),
                 "last_sent_at": 0.0,
                 "channel_epoch": None,
@@ -1519,8 +1590,9 @@ class MockVppHost:
                     return
                 if sub["max_hz"]:
                     now = time.monotonic()
-                    if sub["last_sent_at"] and (now - sub["last_sent_at"]) < (1.0 / sub["max_hz"]):
+                    if sub["pace"].should_skip(sub["max_hz"], now):
                         return
+                    sub["pace"].record(sub["max_hz"], now)
                     sub["last_sent_at"] = now
                 self._spawn(self._send_vpd2_event_sample(epoch, sub, record))
 
@@ -1554,6 +1626,10 @@ class MockVppHost:
                     )
                 self._last_jpeg_at = now
             max_hz = self._validate_max_hz(cap, params.get("max_hz"))
+            if action == "open":
+                active_streams = sum(1 for s in self._binary_streams.values() if not s["closed"] and s["action"] == "open")
+                if active_streams >= self.max_run_streams:
+                    raise _SimError("RESOURCE_EXHAUSTED", "run media stream quota reached")
             stream_id = uuid.uuid4().hex
             attach_cred = uuid.uuid4().hex
             st = {
@@ -1563,6 +1639,7 @@ class MockVppHost:
                 "arguments": params.get("arguments", {}),
                 "profile": params.get("profile"),
                 "max_hz": max_hz,
+                "pace": DataPace(),
                 "attach_credential": attach_cred,
                 "stream_epoch": 1,
                 "sequence": 0,
@@ -1680,21 +1757,46 @@ class MockVppHost:
                 return
 
             def pusher(payload: bytes, extra_meta: dict[str, Any]) -> None:
+                if st["closed"]:
+                    return
+                if st["max_hz"]:
+                    now = time.monotonic()
+                    if st["pace"].should_skip(st["max_hz"], now):
+                        return
+                    st["pace"].record(st["max_hz"], now)
                 self._spawn(send_frame(payload, extra_meta))
 
             st["pusher"] = pusher
             self.device.register_stream_pusher(st["capability"], pusher)
 
-            # Automatically feed an initial synthetic frame for continuous streams when no manual push occurred
-            if st["capability"].endswith(".v1") and ".video.h265" in st["capability"]:
-                cam = "left" if ".left." in st["capability"] else "right"
-                self.device.push_h265_frame(camera=cam, profile=st.get("profile") or "full")
-            elif st["capability"] == "audio.microphone.v1":
-                self.device.push_mic_pcm()
-            elif st["capability"] == "perception.bev_map.v1":
-                self.device.push_bev_map()
-            elif st["capability"] == "perception.depth.v1":
-                self.device.push_depth_frame()
+            def push_once() -> None:
+                if st["capability"].endswith(".v1") and ".video.h265" in st["capability"]:
+                    cam = "left" if ".left." in st["capability"] else "right"
+                    self.device.push_h265_frame(camera=cam, profile=st.get("profile") or "full")
+                elif st["capability"] == "audio.microphone.v1":
+                    self.device.push_mic_pcm()
+                elif st["capability"] == "perception.bev_map.v1":
+                    self.device.push_bev_map()
+                elif st["capability"] == "perception.depth.v1":
+                    self.device.push_depth_frame()
+
+            # Automatically feed an initial synthetic frame for continuous streams
+            push_once()
+
+            ticker_task: asyncio.Task | None = None
+            if self.stream_tick_hz > 0 and st["capability"] != "audio.remote.utterances.v1":
+                tick_interval = 1.0 / self.stream_tick_hz
+
+                async def _stream_ticker() -> None:
+                    while not st["closed"]:
+                        await asyncio.sleep(tick_interval)
+                        if st["closed"]:
+                            break
+                        if st["capability"] in self.device.unavailable_sources:
+                            continue
+                        push_once()
+
+                ticker_task = self._spawn(_stream_ticker())
 
             while not st["closed"]:
                 try:
@@ -1703,7 +1805,11 @@ class MockVppHost:
                         break
                 except asyncio.TimeoutError:
                     continue
+                except (ConnectionError, OSError):
+                    break
         finally:
+            if "ticker_task" in locals() and ticker_task is not None and not ticker_task.done():
+                ticker_task.cancel()
             writer.close()
             try:
                 await writer.wait_closed()
@@ -1862,10 +1968,35 @@ class MockVppHost:
             hdr_struct = struct.Struct("!4sQI")
             vec_struct = struct.Struct("!fff")
             ack_struct = struct.Struct("!4sQII")
+            last_frame_at = time.monotonic()
+            last_nonzero_at = last_frame_at
+            zero_since: float | None = last_frame_at
+            auto_zeroed = False
+            last_vel = (0.0, 0.0, 0.0)
+            poll_step = max(0.02, min(0.05, self.teleop_zero_timeout_s / 4.0))
 
-            while True:
+            while h["phase"] == "ACTIVE":
                 try:
-                    raw = await reader.readexactly(28)
+                    raw = await asyncio.wait_for(reader.readexactly(28), timeout=poll_step)
+                except asyncio.TimeoutError:
+                    now_wd = time.monotonic()
+                    silence = now_wd - last_frame_at
+                    if silence >= self.teleop_disconnect_timeout_s:
+                        self._end_teleop(h, "disconnected")
+                        self.audit.record_event("teleop", f"teleop {tid[:8]} disconnected (silence {silence:.2f}s)")
+                        break
+                    if silence >= self.teleop_zero_timeout_s and h["last_nonzero"] and not auto_zeroed:
+                        auto_zeroed = True
+                        h["last_nonzero"] = False
+                        last_vel = (0.0, 0.0, 0.0)
+                        zero_since = now_wd
+                        h["frames"].append({"seq": h["last_seq"], "vx": 0.0, "vy": 0.0, "wz": 0.0, "ts_ns": now_ns(), "auto_zero": True})
+                        self.audit.record_event("teleop", f"teleop {tid[:8]} auto-zero after {silence:.2f}s silence")
+                    if zero_since is not None and (now_wd - zero_since) >= self.teleop_idle_release_s:
+                        self._end_teleop(h, "idle_timeout")
+                        self.audit.record_event("teleop", f"teleop {tid[:8]} released (idle_timeout)")
+                        break
+                    continue
                 except (asyncio.IncompleteReadError, ConnectionError, OSError):
                     break
                 tag, seq, size = hdr_struct.unpack(raw[:16])
@@ -1906,10 +2037,22 @@ class MockVppHost:
                         else:
                             h["rate_tokens"] -= 1.0
                     if status == 0:
+                        step_dt = max(0.01, min(0.25, now - last_frame_at))
+                        last_frame_at = now
+                        auto_zeroed = False
+                        if is_zero:
+                            if zero_since is None:
+                                zero_since = now
+                        else:
+                            last_nonzero_at = now
+                            zero_since = None
                         h["last_seq"] = seq
                         h["last_nonzero"] = not is_zero
                         h["bad_streak"] = 0
+                        last_vel = (vx, vy, wz)
                         h["frames"].append({"seq": seq, "vx": vx, "vy": vy, "wz": wz, "ts_ns": now_ns()})
+                        if not is_zero:
+                            self.device.apply_teleop_step(vx, vy, wz, step_dt)
 
                 if status == 1:
                     h["bad_streak"] += 1
@@ -1930,3 +2073,77 @@ class MockVppHost:
                 await writer.wait_closed()
             except OSError:
                 pass
+
+    # =========================================================================
+    # 9. Phase 2: Structured Audit Report & Web Preview Live Snapshot
+    # =========================================================================
+
+    def build_report(self) -> dict[str, Any]:
+        """Build a structured JSON-serializable audit report for CI & Coding Agents."""
+        return {
+            "app_id": self.app_id,
+            "app_version": self.app_version,
+            "run_id": self.run_id,
+            "ready_called": self.audit.ready_called,
+            "resource_profile": self.resource_profile or None,
+            "warnings": list(self.audit.warnings),
+            "counts": {
+                "operations": len(self.audit.operations),
+                "speeches": len(self.audit.speeches),
+                "cancelled_tasks": len(self.audit.cancelled_tasks),
+                "pcm_sessions": len(self.audit.pcm_sessions),
+                "file_playbacks": len(self.audit.file_playbacks),
+                "screen_contents": len(self.audit.screen_contents),
+                "video_playbacks": len(self.audit.video_playbacks),
+                "teleop_sessions": len(self.audit.teleop_sessions),
+                "timeline_events": len(self.audit.timeline),
+            },
+            "speeches": list(self.audit.speeches),
+            "operations": [
+                {"method": op["method"], "arguments": op["arguments"], "state": op["state"], "task_id": op["task_id"]}
+                for op in self.audit.operations
+            ],
+            "robot_pose": dict(self.device.robot_pose),
+            "pose_history_len": len(self.device.pose_history),
+            "timeline": list(self.audit.timeline[-100:]),
+        }
+
+    def ui_snapshot(self) -> dict[str, Any]:
+        """Return compact real-time hardware & sensor snapshot for simulator/web_preview."""
+        bat = (self.device.get_state_record("sensor.bms_state.v1") or {}).get("value", {})
+        mot = (self.device.get_state_record("motion.state.v1") or {}).get("value", {})
+        posture = mot.get("posture", {}).get("value", {})
+        active_screen = self._screen_contents.get(self._active_screen_id) if self._active_screen_id else None
+        active_video = self._video_playbacks.get(self._active_video_id) if self._active_video_id else None
+        return {
+            "app_id": self.app_id,
+            "run_id": self.run_id,
+            "ready_called": self.audit.ready_called,
+            "battery": {
+                "soc_percent": bat.get("soc_percent"),
+                "charge_state": bat.get("charge_state"),
+                "voltage_mv": bat.get("voltage_mv"),
+            },
+            "posture": posture.get("posture", "STANDING"),
+            "motion": posture.get("motion", "IDLE"),
+            "ear_light": dict(self.device.active_ear_light),
+            "action": dict(self.device.active_action) if self.device.active_action else None,
+            "expression": dict(self.device.active_expression) if self.device.active_expression else None,
+            "head": dict(self.device.active_head),
+            "last_tts": self.audit.speeches[-1] if self.audit.speeches else None,
+            "screen": {
+                "covered": self.device.screen_covered,
+                "has_image": self.device.current_screen_image is not None,
+                "content": active_screen,
+                "video": active_video,
+            },
+            "usb_mounted": self.device.usb_root is not None,
+            "depth": {
+                "distance_mm": self.device.default_depth_mm,
+                "calibrated": self.device.default_depth_calibration is not None,
+            },
+            "robot_pose": dict(self.device.robot_pose),
+            "pose_history": list(self.device.pose_history[-120:]),
+            "warnings": list(self.audit.warnings),
+            "timeline": list(self.audit.timeline[-60:]),
+        }

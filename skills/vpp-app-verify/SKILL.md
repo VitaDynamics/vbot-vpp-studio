@@ -16,9 +16,12 @@ Run all four verification gates before reporting completion:
      ```bash
      python3 tools/cli/vpp_dev.py sim apps/<app_id> --call <tool_name> --arguments '{}'
      ```
-   - For Device Web / Sensor / Media apps, write a focused `unittest` test using `simulator.mock_runtime.MockVppHost` and `SimAppProcess`:
-     - Verify `host.audit.ready_called` / HTTP `GET /` returns `< 500`.
-     - Inject virtual events (`host.device.set_battery(...)`, `emit_touch()`, `mount_usb(...)`, `preempt_audio_focus()`, `set_screen_covered(True)`) and assert business reactions and cleanup.
+   - For Device Web / Sensor / Media apps, write a focused `unittest` test using `simulator.mock_runtime.MockVppHost` and `SimAppProcess`, or run deterministic scenario replay with structured report:
+     ```bash
+     python3 tools/cli/vpp_dev.py sim apps/<app_id> --scenario simulator/scenarios/low_battery_and_interrupt.json --report /tmp/sim-report.json
+     ```
+     - Verify `host.audit.ready_called`, access LAN Web apps through `sim.gateway_url()` (`/apps/<app_id>/web/`), and confirm HTTP `GET /` returns `< 500`.
+     - Inject virtual events (`host.device.set_battery(...)`, `emit_touch()`, `mount_usb(...)`, `preempt_audio_focus()`, `set_screen_covered(True)`, `preempt_teleop()`, `set_depth_calibration(None)`) and assert business reactions and cleanup (or launch `--ui` for interactive visual debugging).
 3. **Package into `.vbot`**:
    ```bash
    python3 tools/cli/vpp_dev.py pack-app apps/<app_id> --output dist/<app_id>-1.0.0.vbot

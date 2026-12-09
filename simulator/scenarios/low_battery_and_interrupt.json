@@ -1,0 +1,11 @@
+{
+  "name": "low_battery_and_interrupt",
+  "description": "Battery drops from 85% to 18%, followed by speech wakeup, head touch, and user input interrupt.",
+  "steps": [
+    { "at_ms": 0,   "action": "battery", "params": { "soc_percent": 85.0, "charge_state": "IDLE" } },
+    { "at_ms": 150, "action": "battery", "params": { "soc_percent": 18.0, "charge_state": "IDLE" } },
+    { "at_ms": 300, "action": "wakeup",  "params": { "word": "小维", "doa_angle": 30 } },
+    { "at_ms": 450, "action": "touch",   "params": {} },
+    { "at_ms": 600, "action": "input_interrupt", "params": {} }
+  ]
+}

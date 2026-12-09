@@ -112,6 +112,18 @@ def cmd_sim(args) -> int:
         cmd.append("--offline")
     if args.no_enforce_caps:
         cmd.append("--no-enforce-caps")
+    if args.ui:
+        cmd.append("--ui")
+    if args.ui_port:
+        cmd += ["--ui-port", str(args.ui_port)]
+    if args.gateway_port:
+        cmd += ["--gateway-port", str(args.gateway_port)]
+    if args.stream_hz:
+        cmd += ["--stream-hz", str(args.stream_hz)]
+    if args.scenario:
+        cmd += ["--scenario", args.scenario]
+    if args.report:
+        cmd += ["--report", args.report]
     return subprocess.run(cmd, cwd=str(REPO_ROOT)).returncode
 
 
@@ -194,6 +206,12 @@ def main() -> int:
     p_sim.add_argument("--duration", type=float, default=0.0, help="Run for N seconds then exit")
     p_sim.add_argument("--offline", action="store_true", help="Simulate network.internet.v1 effective=false")
     p_sim.add_argument("--no-enforce-caps", action="store_true", help="Disable strict capability enforcement")
+    p_sim.add_argument("--ui", action="store_true", help="Launch offline browser visual debugger (simulator/web_preview)")
+    p_sim.add_argument("--ui-port", type=int, default=0, help="Port for --ui visual debugger (default: auto)")
+    p_sim.add_argument("--gateway-port", type=int, default=0, help="Port for simulated :9080 reverse-proxy gateway (default: auto)")
+    p_sim.add_argument("--stream-hz", type=float, default=0.0, help="Periodic synthetic frame rate for active continuous streams")
+    p_sim.add_argument("--scenario", help="JSON scenario timeline file to replay against the running app")
+    p_sim.add_argument("--report", help="Write structured JSON audit report to this path on exit")
 
     p_pack = sub.add_parser("pack-app", help="Package an app source directory into a .vbot archive")
     p_pack.add_argument("source", help="App source directory")

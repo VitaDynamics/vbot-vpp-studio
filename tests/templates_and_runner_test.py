@@ -242,6 +242,13 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                     self.assertEqual(body["battery_soc"], 77.5)
                     self.assertEqual(body["route_state"], "registered")
 
+                    # Also verify through simulated :9080 reverse-proxy gateway (/apps/device-web-app/web/)
+                    r_gw_idx = await client.get(sim_web.gateway_url())
+                    self.assertEqual(r_gw_idx.status_code, 200)
+                    r_gw_st = await client.get(sim_web.gateway_url() + "api/status")
+                    self.assertEqual(r_gw_st.status_code, 200)
+                    self.assertEqual(r_gw_st.json()["battery_soc"], 77.5)
+
             # 2. Run unmodified templates/agent-mcp-app & call real MCP tools
             async with SimAppProcess(REPO_ROOT / "templates" / "agent-mcp-app") as sim_mcp:
                 info = await sim_mcp.call_mcp_tool("app_info", {})
