@@ -120,6 +120,80 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 self.assertEqual(packed.manifest["app_id"], app_id)
                 self.assertEqual(checked.payload_digest, packed.payload_digest)
 
+    def test_external_repo_cli_sim_and_test_app_support(self):
+        vpp_dev = str(REPO_ROOT / "tools" / "cli" / "vpp_dev.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            ext_root = Path(tmp)
+            app_rel = Path("apps") / "ext-sample"
+            app_dir = ext_root / app_rel
+
+            subprocess.run(
+                [sys.executable, vpp_dev, "new-app", "ext-sample", "--template", "agent-mcp-app", "--output", str(app_rel)],
+                cwd=str(ext_root),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            # Without tests/: fails by default, passes with --allow-empty
+            fail_empty = subprocess.run(
+                [sys.executable, vpp_dev, "test-app", str(app_rel)],
+                cwd=str(ext_root),
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(fail_empty.returncode, 0)
+
+            ok_empty = subprocess.run(
+                [sys.executable, vpp_dev, "test-app", str(app_rel), "--allow-empty"],
+                cwd=str(ext_root),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertTrue(json.loads(ok_empty.stdout)["skipped"])
+
+            # Add an app test that imports simulator & SDK purely via injected PYTHONPATH / VPP_STUDIO_ROOT
+            (app_dir / "tests").mkdir()
+            (app_dir / "tests" / "test_external.py").write_text(
+                "import os, unittest\n"
+                "from pathlib import Path\n"
+                "import vbot_app_sdk\n"
+                "from simulator.mock_runtime import MockVppHost\n\n"
+                "class ExternalAppTest(unittest.TestCase):\n"
+                "    def test_imports_and_env(self):\n"
+                "        self.assertTrue(Path(os.environ['VPP_STUDIO_ROOT']).is_dir())\n"
+                "        self.assertIsNotNone(vbot_app_sdk.Runtime)\n"
+                "        self.assertIsNotNone(MockVppHost)\n",
+                encoding="utf-8",
+            )
+            run_tests = subprocess.run(
+                [sys.executable, vpp_dev, "test-app", str(app_rel)],
+                cwd=str(ext_root),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(run_tests.returncode, 0, run_tests.stdout + run_tests.stderr)
+
+            if HAS_WEB_MCP_DEPS:
+                report_rel = Path("out") / "sim-report.json"
+                sim_proc = subprocess.run(
+                    [
+                        sys.executable, vpp_dev, "sim", str(app_rel),
+                        "--call", "app_info",
+                        "--arguments", "{}",
+                        "--report", str(report_rel),
+                    ],
+                    cwd=str(ext_root),
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(sim_proc.returncode, 0, sim_proc.stdout + sim_proc.stderr)
+                payload = json.loads(sim_proc.stdout)
+                self.assertEqual(payload["app_id"], "ext-sample")
+                self.assertFalse(payload["tool_call"]["result"]["isError"])
+                self.assertTrue((ext_root / report_rel).is_file())
+
     def test_static_checker_catches_missing_capability(self):
         with tempfile.TemporaryDirectory() as tmp:
             app_dir = Path(tmp) / "bad-app"

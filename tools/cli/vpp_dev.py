@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Unified developer CLI for VBOT VPP Studio (doctor / lookup / new-app / check / sim / pack-app / validate / test)."""
+"""Unified developer CLI for VBOT VPP Studio (doctor / lookup / new-app / check / sim / test-app / pack-app / validate / test)."""
 from __future__ import annotations
 
 import argparse
 from dataclasses import asdict
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -94,16 +95,28 @@ def cmd_new_app(args) -> int:
     return 0
 
 
+def _resolve_input_path(raw: str) -> str:
+    path = Path(raw)
+    if path.is_absolute():
+        return str(path)
+    if path.exists():
+        return str(path.resolve())
+    in_repo = REPO_ROOT / path
+    if in_repo.exists():
+        return str(in_repo.resolve())
+    return str(path.resolve())
+
+
 def cmd_check(args) -> int:
-    res = check_app(Path(args.source))
+    res = check_app(Path(_resolve_input_path(args.source)))
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0 if res["ok"] else 1
 
 
 def cmd_sim(args) -> int:
-    cmd = [sys.executable, "-m", "simulator.mock_runtime", args.source]
+    cmd = [sys.executable, "-m", "simulator.mock_runtime", _resolve_input_path(args.source)]
     if args.usb_dir:
-        cmd += ["--usb-dir", args.usb_dir]
+        cmd += ["--usb-dir", _resolve_input_path(args.usb_dir)]
     if args.call:
         cmd += ["--call", args.call, "--arguments", args.arguments]
     if args.duration:
@@ -121,10 +134,44 @@ def cmd_sim(args) -> int:
     if args.stream_hz:
         cmd += ["--stream-hz", str(args.stream_hz)]
     if args.scenario:
-        cmd += ["--scenario", args.scenario]
+        cmd += ["--scenario", _resolve_input_path(args.scenario)]
     if args.report:
-        cmd += ["--report", args.report]
+        report_path = Path(args.report).resolve()
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        cmd += ["--report", str(report_path)]
     return subprocess.run(cmd, cwd=str(REPO_ROOT)).returncode
+
+
+def cmd_test_app(args) -> int:
+    app_dir = Path(_resolve_input_path(args.source))
+    if not app_dir.is_dir():
+        print(json.dumps({"ok": False, "message": f"app directory not found: {app_dir}"}, ensure_ascii=False), file=sys.stderr)
+        return 1
+    tests_dir = app_dir / "tests"
+    if not tests_dir.is_dir():
+        if args.allow_empty:
+            print(json.dumps({"ok": True, "app_dir": str(app_dir), "skipped": True, "reason": "no tests/ directory"}, ensure_ascii=False, indent=2))
+            return 0
+        print(json.dumps({"ok": False, "message": f"tests/ directory not found in {app_dir}"}, ensure_ascii=False), file=sys.stderr)
+        return 1
+
+    env = os.environ.copy()
+    py_paths = [str(REPO_ROOT), str(REPO_ROOT / "sdk" / "python")]
+    if (app_dir / "device").is_dir():
+        py_paths.append(str(app_dir / "device"))
+    existing = env.get("PYTHONPATH")
+    if existing:
+        py_paths.append(existing)
+    env["PYTHONPATH"] = os.pathsep.join(py_paths)
+    env["VPP_STUDIO_ROOT"] = str(REPO_ROOT)
+
+    cmd = [
+        sys.executable, "-m", "unittest", "discover",
+        "-s", str(tests_dir),
+        "-p", args.pattern,
+        "-v",
+    ]
+    return subprocess.run(cmd, cwd=str(app_dir), env=env).returncode
 
 
 def cmd_pack_app(args) -> int:
@@ -135,7 +182,7 @@ def cmd_pack_app(args) -> int:
         if output.exists():
             output.unlink()
         result = asdict(pack(
-            Path(args.source),
+            Path(_resolve_input_path(args.source)),
             output,
             resource_compression=args.resource_compression,
             resource_codecs=codecs,
@@ -213,6 +260,11 @@ def main() -> int:
     p_sim.add_argument("--scenario", help="JSON scenario timeline file to replay against the running app")
     p_sim.add_argument("--report", help="Write structured JSON audit report to this path on exit")
 
+    p_ta = sub.add_parser("test-app", help="Run an app's tests/ suite with studio simulator and SDK injected into PYTHONPATH")
+    p_ta.add_argument("source", help="App source directory containing tests/")
+    p_ta.add_argument("-p", "--pattern", default="test*.py", help="unittest discovery filename pattern (default: test*.py)")
+    p_ta.add_argument("--allow-empty", action="store_true", help="Exit 0 with skipped notice when tests/ directory is absent")
+
     p_pack = sub.add_parser("pack-app", help="Package an app source directory into a .vbot archive")
     p_pack.add_argument("source", help="App source directory")
     p_pack.add_argument("--output", required=True, help="Output .vbot file path")
@@ -230,6 +282,7 @@ def main() -> int:
         "new-app": cmd_new_app,
         "check": cmd_check,
         "sim": cmd_sim,
+        "test-app": cmd_test_app,
         "pack-app": cmd_pack_app,
         "validate": cmd_validate,
         "test": cmd_test,
