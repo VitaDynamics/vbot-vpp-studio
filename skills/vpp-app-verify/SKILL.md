@@ -7,7 +7,7 @@ description: Verify a VPP 1.0.0 application end-to-end using static capability c
 
 Run all four verification gates before reporting completion:
 
-1. **Static pre-flight check** (catches missing capabilities, syntax errors, Skill frontmatter mismatches):
+1. **Static pre-flight check** (catches missing capabilities, syntax errors, `max_hz` / HTTP path violations, Skill frontmatter mismatches, and `.vbot` 512 MiB / 1 GiB / 10,000-file budget issues):
    ```bash
    python3 tools/cli/vpp_dev.py check apps/<app_id>
    ```
@@ -30,4 +30,4 @@ Run all four verification gates before reporting completion:
    ```bash
    python3 tools/cli/vpp_dev.py validate dist/<app_id>-1.0.0.vbot
    ```
-   Confirm `"ok": true` in output and record file size + `sha256sum`.
+   Confirm `"ok": true` in output (including `.vbot` archive `<= 512 MiB` and unpacked payload `<= 1 GiB`) and record file size + `sha256sum`.

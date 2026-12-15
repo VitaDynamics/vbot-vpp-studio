@@ -19,6 +19,7 @@
    - `max_hz` 采样频率红线：调用 `watch` / `open_bev_map` / `open_depth` / `data.subscribe` / `streams.open` 时，`max_hz` 不得超过 `catalog/capabilities.json` 中对应能力的 `max_hz` 上限（超限不会自动截断，而是直接抛出 `AppError("BAD_REQUEST")`）；对 `supports_max_hz_downsample: false` 的能力（事件流、H.265、麦克风、遥控语音）必须省略 `max_hz`。
    - 公开 LAN HTTP 命名与路由规范：`manifest.json` 中公开 HTTP 服务名统一建议为 `"web"`（外网路径 `/apps/<app_id>/web/`），前端首页挂 `GET /`，静态资源挂 `/assets/*`，后端接口挂 `/api/*`；前端页面一律使用相对路径 `./api/...` 与 `./assets/...`（严禁写死绝对根路径 `/api/...`）。
    - 升级与数据边界：当前 VPP 1.0.0 **不支持无损升级**，升级无法保留应用私有 `/data` 数据，卸载后重装也无法恢复旧版数据。
+   - 应用包体积上限：最终 `.vbot` 归档包硬上限 **512 MiB**（解压后载荷 ≤ **1 GiB**、最多 **10,000 个文件**、单文件路径 ≤ **256 字符**、元数据 ≤ **1 MiB**）；`vpp_dev.py check` 会前置预警/拦截，`pack-app` 与 `validate` 强制校验。
 3. **默认工作区隔离**：新应用写在 `apps/<app_id>/`，打包产物输出至 `dist/`，不要修改 `sdk/python/vbot_app_sdk/` 或 `tools/packager/`。
 4. **交付前必须走完闭环验证**：
    - 静态自检：`python3 tools/cli/vpp_dev.py check apps/<app_id>`

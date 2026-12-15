@@ -19,6 +19,7 @@ This repository is an **agent-native development workspace** for building, simul
    - `max_hz` limits: never pass `max_hz` above a capability's `max_hz` in `catalog/capabilities.json` (the host rejects out-of-range values with `AppError("BAD_REQUEST")` instead of clamping), and never pass `max_hz` to capabilities with `supports_max_hz_downsample: false` (events, H.265, microphone, remote utterances).
    - Public LAN HTTP convention: name the service `"web"` in `manifest.json` (`/apps/<app_id>/web/`), mount frontend entry on `GET /`, static files on `/assets/*`, backend APIs on `/api/*`, and use relative `./api/...` & `./assets/...` URLs in frontend code (never root-absolute `/api/...`).
    - Upgrade & data boundary: VPP 1.0.0 does **not** support lossless in-place upgrades; upgrading does not preserve `/data`, and uninstalling + reinstalling cannot restore prior `/data`.
+   - Package size limit: the final `.vbot` archive must not exceed **512 MiB** (unpacked payload `<= 1 GiB`, `<= 10,000` files, path `<= 256` chars, metadata `<= 1 MiB`); checked proactively by `vpp_dev.py check` and enforced by `pack-app` & `validate`.
 3. **Place user-generated apps under `apps/<app_id>/` and built archives under `dist/`.**
    - Do not modify `sdk/python/vbot_app_sdk/` or `tools/packager/` when building an application.
 4. **Verify before claiming completion.**

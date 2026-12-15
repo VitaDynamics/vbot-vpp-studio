@@ -5,8 +5,10 @@ from __future__ import annotations
 import ast
 import json
 import math
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 from typing import Any
 
@@ -14,6 +16,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "packager"))
 
 from capability_rules import BY_ID  # noqa: E402
+from package import Limits as PackageLimits, _OMIT_ROOTS  # noqa: E402
 
 
 def _load_cap_meta() -> dict[str, dict]:
@@ -147,7 +150,77 @@ SDK_USAGE_RULES: list[tuple[str, str]] = [
 ]
 
 
-def check_app(app_dir: Path) -> dict:
+def _check_package_budget(
+    app_dir: Path,
+    limits: PackageLimits,
+    errors: list[str],
+    warnings: list[str],
+) -> dict[str, int]:
+    """Pre-flight check against .vbot archive/payload/file/path limits."""
+    total_bytes = 0
+    file_count = 0
+    for directory, dirs, names in os.walk(app_dir, followlinks=False):
+        relative = Path(directory).relative_to(app_dir)
+        if relative == Path("."):
+            dirs[:] = sorted(d for d in dirs if d not in _OMIT_ROOTS)
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(names):
+            if name.endswith(".pyc"):
+                continue
+            full = Path(directory) / name
+            rel_posix = (relative / name).as_posix()
+            if rel_posix == "build/files.json":
+                continue
+            try:
+                st = full.lstat()
+            except OSError:
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            file_count += 1
+            total_bytes += st.st_size
+            if len(rel_posix) > limits.path_chars:
+                errors.append(
+                    f"path exceeds {limits.path_chars}-char .vbot limit ({len(rel_posix)} chars): {rel_posix}"
+                )
+
+    manifest_path = app_dir / "manifest.json"
+    if manifest_path.is_file() and manifest_path.stat().st_size > limits.metadata_bytes:
+        errors.append(
+            f"manifest.json exceeds metadata limit of {limits.metadata_bytes // (1024 * 1024)} MiB"
+        )
+
+    if file_count + 1 > limits.files:
+        errors.append(
+            f"app contains {file_count} packageable files (+1 build/files.json), "
+            f"exceeding the .vbot limit of {limits.files} files"
+        )
+
+    mib = 1024 * 1024
+    archive_mib = limits.archive_bytes / mib
+    payload_mib = limits.payload_bytes / mib
+    unpacked_mib = total_bytes / mib
+    if total_bytes > limits.payload_bytes:
+        errors.append(
+            f"app unpacked size ({unpacked_mib:.1f} MiB) exceeds the .vbot expanded payload limit "
+            f"of {payload_mib:.0f} MiB (final compressed .vbot archive must also be <= {archive_mib:.0f} MiB)"
+        )
+    elif total_bytes > limits.archive_bytes:
+        warnings.append(
+            f"app unpacked size ({unpacked_mib:.1f} MiB) exceeds the {archive_mib:.0f} MiB .vbot archive limit; "
+            f"packaging will fail unless compression reduces the final .vbot archive to <= {archive_mib:.0f} MiB"
+        )
+
+    return {
+        "files": file_count,
+        "unpacked_bytes": total_bytes,
+        "archive_limit_bytes": limits.archive_bytes,
+        "payload_limit_bytes": limits.payload_bytes,
+        "file_limit": limits.files,
+    }
+
+
+def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     app_dir = app_dir.resolve()
@@ -159,6 +232,8 @@ def check_app(app_dir: Path) -> dict:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         return {"ok": False, "errors": [f"invalid manifest.json: {exc}"], "warnings": []}
+
+    package_stats = _check_package_budget(app_dir, package_limits or PackageLimits(), errors, warnings)
 
     compat = manifest.get("compatibility", {})
     req = set(compat.get("required_capabilities", []))
@@ -268,7 +343,13 @@ def check_app(app_dir: Path) -> dict:
             if not contract_path.is_file():
                 errors.append(f"missing MCP contract file: {mcp.get('contract')}")
 
-    return {"ok": len(errors) == 0, "app_dir": str(app_dir), "errors": errors, "warnings": warnings}
+    return {
+        "ok": len(errors) == 0,
+        "app_dir": str(app_dir),
+        "package_stats": package_stats,
+        "errors": errors,
+        "warnings": warnings,
+    }
 
 
 def main() -> int:

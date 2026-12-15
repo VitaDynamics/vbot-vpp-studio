@@ -134,7 +134,19 @@ EXTRA_TOPICS: dict[str, dict[str, Any]] = {
         "guide_section": "2",
         "recipe": "templates/agent-mcp-app/manifest.json",
         "apis": [],
-        "note": "Use spec_version='1.0.0' (no legacy startup field). runtime_profile is 'python310-s100-v1' (Device) or 'agent-content-v1' (Skill-only). Pick limits.resource_profile='perception-small-v1' for JPEG/H.265/BEV/depth/VPU apps. Full schema: schemas/manifest.v1.0.0.schema.json.",
+        "note": "Use spec_version='1.0.0' (no legacy startup field). runtime_profile is 'python310-s100-v1' (Device) or 'agent-content-v1' (Skill-only). Pick limits.resource_profile='perception-small-v1' for JPEG/H.265/BEV/depth/VPU apps. Package limits: .vbot archive <= 512 MiB, unpacked payload <= 1 GiB, <= 10,000 files, path <= 256 chars, metadata <= 1 MiB. Full schema: schemas/manifest.v1.0.0.schema.json.",
+    },
+    "limits": {
+        "guide_section": "2.5",
+        "recipe": None,
+        "apis": [],
+        "note": "Package limits: .vbot archive <= 512 MiB, unpacked payload <= 1 GiB, <= 10,000 files, path <= 256 chars, metadata <= 1 MiB. Runtime limits: shared 3 GiB RAM pool across up to 8 Devices (no swap), 64 tasks/Device, 64 MiB /data (not preserved across upgrades/reinstalls), 32 MiB /tmp.",
+    },
+    "package": {
+        "guide_section": "2.5",
+        "recipe": None,
+        "apis": [],
+        "note": "Package limits: .vbot archive <= 512 MiB, unpacked payload <= 1 GiB, <= 10,000 files, path <= 256 chars, metadata <= 1 MiB. Pre-checked by `vpp_dev.py check`, hard-enforced by `pack-app` and `validate`.",
     },
     "errors": {
         "guide_section": "4",

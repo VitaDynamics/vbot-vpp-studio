@@ -18,7 +18,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools" / "packager"))
 sys.path.insert(0, str(REPO_ROOT / "tools" / "checkers"))
 
 from app_checker import check_app  # noqa: E402
-from package import pack, validate  # noqa: E402
+from package import Limits as PackageLimits, pack, validate  # noqa: E402
 from simulator.mock_runtime import SimAppProcess  # noqa: E402
 
 HAS_WEB_MCP_DEPS = all(
@@ -85,7 +85,13 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
         self.assertIn("BAD_REQUEST", json.loads(p_err.stdout)["error_categories"]["arguments_and_protocol"])
 
         p_man = subprocess.run(cli + ["manifest", "--format", "json"], capture_output=True, text=True, check=True)
-        self.assertIn("templates/agent-mcp-app/manifest.json", json.loads(p_man.stdout)["recipes"])
+        man_json = json.loads(p_man.stdout)
+        self.assertIn("templates/agent-mcp-app/manifest.json", man_json["recipes"])
+        self.assertIn("512 MiB", man_json["extra_topics"]["manifest"])
+
+        p_lim = subprocess.run(cli + ["limits", "--with-guide"], capture_output=True, text=True, check=True)
+        self.assertIn("### 2.5", p_lim.stdout)
+        self.assertIn("512 MiB", p_lim.stdout)
 
         p_snap = subprocess.run(cli + ["status", "--format", "json"], capture_output=True, text=True, check=True)
         self.assertEqual(
@@ -297,6 +303,52 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
             res5 = check_app(app_dir)
             self.assertTrue(res5["ok"], f"Expected clean HTTP app check, got: {res5}")
             self.assertEqual(res5["warnings"], [])
+            self.assertEqual(res5["package_stats"]["archive_limit_bytes"], 512 * 1024 * 1024)
+            self.assertEqual(res5["package_stats"]["payload_limit_bytes"], 1024 * 1024 * 1024)
+
+    def test_static_checker_enforces_package_size_file_and_path_budgets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            app_dir = Path(tmp) / "budget-app"
+            (app_dir / "device").mkdir(parents=True)
+            (app_dir / "resources").mkdir(parents=True)
+            (app_dir / "tests").mkdir(parents=True)
+            (app_dir / "device" / "__pycache__").mkdir(parents=True)
+            (app_dir / "manifest.json").write_text(json.dumps({
+                "spec_version": "1.0.0",
+                "app_id": "budget-app",
+                "version": "1.0.0",
+                "components": {"device": {"target": "s100", "runtime": "python", "entry": "device/main.py", "dependencies": "device/requirements.lock"}},
+                "compatibility": {"runtime_profile": "python310-s100-v1", "required_capabilities": []},
+            }), encoding="utf-8")
+            (app_dir / "device" / "requirements.lock").write_text("", encoding="utf-8")
+            (app_dir / "device" / "main.py").write_text("x = 1\n", encoding="utf-8")
+            # Ignored directories should not count toward package size/files
+            (app_dir / "tests" / "big_fixture.bin").write_bytes(b"z" * 10000)
+            (app_dir / "device" / "__pycache__" / "main.cpython-310.pyc").write_bytes(b"p" * 10000)
+
+            # 1. Above archive_bytes but within payload_bytes -> warning only (ok=True)
+            (app_dir / "resources" / "asset.bin").write_bytes(b"a" * 1500)
+            tight = PackageLimits(archive_bytes=1024, payload_bytes=4096, files=10, path_chars=64)
+            res_warn = check_app(app_dir, package_limits=tight)
+            self.assertTrue(res_warn["ok"], f"Expected warning-only result, got: {res_warn}")
+            self.assertEqual(res_warn["package_stats"]["files"], 4)
+            self.assertTrue(any(".vbot archive limit" in w for w in res_warn["warnings"]))
+
+            # 2. Above payload_bytes -> hard error (ok=False)
+            (app_dir / "resources" / "asset.bin").write_bytes(b"a" * 5000)
+            res_payload = check_app(app_dir, package_limits=tight)
+            self.assertFalse(res_payload["ok"])
+            self.assertTrue(any("expanded payload limit" in e for e in res_payload["errors"]))
+
+            # 3. File count & path length exceeded -> hard errors
+            (app_dir / "resources" / "asset.bin").write_bytes(b"a" * 10)
+            long_name = "x" * 60 + ".txt"
+            (app_dir / "resources" / long_name).write_text("hi", encoding="utf-8")
+            tight_files = PackageLimits(archive_bytes=1024 * 1024, payload_bytes=2 * 1024 * 1024, files=5, path_chars=40)
+            res_fp = check_app(app_dir, package_limits=tight_files)
+            self.assertFalse(res_fp["ok"])
+            self.assertTrue(any("exceeding the .vbot limit of 5 files" in e for e in res_fp["errors"]))
+            self.assertTrue(any("exceeds 40-char .vbot limit" in e for e in res_fp["errors"]))
 
     @unittest.skipUnless(HAS_WEB_MCP_DEPS, "Install sdk/requirements-dev.lock to run real HTTP/MCP subprocess tests")
     def test_sim_app_process_runs_unmodified_templates(self):

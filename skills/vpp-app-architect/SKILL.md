@@ -17,10 +17,11 @@ description: Analyze a user's robot app idea against catalog/capabilities.json, 
    - **Camera selection rule**: choose `camera.jpeg.v1` (`robot.camera.capture_jpeg()`, 1 Hz limit) for **photo / snapshot / low-frequency still-image** apps; choose `camera.{left|right}.video.h265[.{half|quarter}].v1` (`robot.camera.open_video()`) for **video / live streaming / recording / continuous visual** tasks (pair with `codec.vpu.v1` when decoded pixel frames are needed). Never use JPEG capture for continuous video.
    - **Action & expression rule**: consult `catalog/actions.json` for the 27 default preset names (intersect with `await robot.capabilities(ctx)` at runtime). `robot.expression.show()` accepts preset name strings only (no numeric IDs). For standalone motion, cross-modal mix-and-match, or random sequences, use `actions.play(..., components="motion")` paired with `expression.show()`, `ear_light.set()`, and audio/TTS.
    - Put non-essential capabilities (e.g., `network.internet.v1` or optional sensors) into `optional_capabilities` with graceful fallback.
-4. **Pick `limits.resource_profile`**:
+4. **Pick `limits.resource_profile` & check `.vbot` package budget**:
    - `perception-small-v1` whenever `camera.jpeg.v1`, H.265 streams, `perception.bev_map.v1`, `perception.depth.v1`, or `codec.vpu.v1` are declared.
    - `audio-small-v1` for audio/screen/video/interaction apps.
    - `device-state-small-v1` for lightweight telemetry-only apps.
+   - **Package budget**: final `.vbot` archive `<= 512 MiB`, unpacked payload `<= 1 GiB`, `<= 10,000` files, single path `<= 256` chars, metadata `<= 1 MiB`. Flag feasibility upfront if the user wants to bundle large model weights or heavy media assets.
 5. **Enforce manifest rules**:
    - Use `"spec_version": "1.0.0"`. Never add legacy `"startup"` fields.
    - `device/requirements.lock` must be `mcp==1.30.0` iff `internal_mcp` is declared; otherwise empty/comments only.
