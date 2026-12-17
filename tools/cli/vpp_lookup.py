@@ -402,7 +402,8 @@ def format_lookup_markdown(result: dict[str, Any]) -> str:
 
     if result["action_expression_presets"]:
         lines.append("")
-        lines.append("## Default 27 Action & Expression Presets (`catalog/actions.json`, preset names only, no numeric IDs)")
+        total_presets = sum(len(names) for names in result["action_expression_presets"].values())
+        lines.append(f"## Default {total_presets} Action & Expression Presets (`catalog/actions.json`, preset names only, no numeric IDs)")
         for cat, names in result["action_expression_presets"].items():
             lines.append(f"- **{cat}** ({len(names)}): " + ", ".join(f"`{n}`" for n in names))
 

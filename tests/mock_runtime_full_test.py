@@ -55,8 +55,8 @@ class MockRuntimeFullTest(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(caps["display_available"])
             actions = await host.robot.actions.list(CallContext.new())
             expressions = await host.robot.expression.list(CallContext.new())
-            self.assertEqual(len(actions), 27)
-            self.assertEqual(len(expressions), 27)
+            self.assertEqual(len(actions), 22)
+            self.assertEqual(len(expressions), 22)
             self.assertTrue(all(list(e.keys()) == ["name"] for e in expressions))
             self.assertTrue(all(list(e.keys()) == ["name"] for e in caps["expressions"]))
 

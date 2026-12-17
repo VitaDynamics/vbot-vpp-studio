@@ -15,7 +15,7 @@
    - 语音工具交互 -> `templates/agent-mcp-app`（`python310-s100-v1`，`SKILL.md` + `contracts/mcp-tools.json`）；
    - S100 硬件 VPU 编解码 -> `templates/vpu-codec-app`（`codec.vpu.v1` + `components.device.executables`）。
    - 相机能力选型：**拍照、单帧抓拍、低频静图识别类应用**使用 `camera.jpeg.v1`（`robot.camera.capture_jpeg()`，1 Hz 限频）；**视频录制、实时图传、连续视觉处理类任务**使用 `camera.{left|right}.video.h265*.v1`（`robot.camera.open_video()`，需解码像素帧时配合 `codec.vpu.v1` 硬件解码），不要用 JPEG 轮询模拟视频流。
-   - 动作与表情编排：参考 `catalog/actions.json` 中的 27 项默认预设名称并在运行时与 `await robot.capabilities(ctx)` 取交集；`robot.expression.show()` 仅接受预设名称字符串（禁止传入数字 ID）。需要单独执行肢体动作、跨模态混搭或随机组合时，对 `robot.actions.play()` 传入 `components="motion"` 并按需叠加 `expression.show()`、`ear_light.set()` 与语音/音频接口。
+   - 动作与表情编排：参考 `catalog/actions.json` 中的 22 项默认预设名称并在运行时与 `await robot.capabilities(ctx)` 取交集；`robot.expression.show()` 仅接受预设名称字符串（禁止传入数字 ID）。需要单独执行肢体动作、跨模态混搭或随机组合时，对 `robot.actions.play()` 传入 `components="motion"` 并按需叠加 `expression.show()`、`ear_light.set()` 与语音/音频接口。
    - `max_hz` 采样频率红线：调用 `watch` / `open_bev_map` / `open_depth` / `data.subscribe` / `streams.open` 时，`max_hz` 不得超过 `catalog/capabilities.json` 中对应能力的 `max_hz` 上限（超限不会自动截断，而是直接抛出 `AppError("BAD_REQUEST")`）；对 `supports_max_hz_downsample: false` 的能力（事件流、H.265、麦克风、遥控语音）必须省略 `max_hz`。
    - 公开 LAN HTTP 命名与路由规范：`manifest.json` 中公开 HTTP 服务名统一建议为 `"web"`（外网路径 `/apps/<app_id>/web/`），前端首页挂 `GET /`，静态资源挂 `/assets/*`，后端接口挂 `/api/*`；前端页面一律使用相对路径 `./api/...` 与 `./assets/...`（严禁写死绝对根路径 `/api/...`）。
    - 升级与数据边界：当前 VPP 1.0.0 **不支持无损升级**，升级无法保留应用私有 `/data` 数据，卸载后重装也无法恢复旧版数据。
@@ -40,7 +40,7 @@
 ## 机器可读事实源
 
 - `catalog/capabilities.json` — VPP 1.0.0 全部公开能力、前置依赖与速率/带宽上限。
-- `catalog/actions.json` — 默认开放的 27 项动作与表情预设名称目录（仅预设名称，不含内部数字 ID）。
+- `catalog/actions.json` — 默认开放的 22 项动作与表情预设名称目录（仅预设名称，不含内部数字 ID）。
 - `catalog/sdk-api-index.json` — `vbot_app_sdk` 全部公开类、方法与数据模型索引。
 - `catalog/error-codes.json` — 标准 `AppError.code` 错误码分类。
 - `catalog/runtime-packages.json` — 设备端预装 Python 3.10 运行时依赖包清单。

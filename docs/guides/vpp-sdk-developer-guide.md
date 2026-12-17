@@ -518,16 +518,16 @@ if __name__ == "__main__":
 > - 仅在用户明确要求且环境安全时触发 `stand()` / `lie_down()`，不要为了播放音频自动起身。
 > - `robot.expression.show()` **仅接受预设名称字符串**（须来自 `await robot.expression.list(ctx)`），传入整数或空白字符串会在 SDK 层直接抛出 `BAD_REQUEST`。
 
-#### 默认开放动作与表情目录（27 项）
+#### 默认开放动作与表情目录（22 项）
 
-以下 27 项为默认预装在机器人设备上的动作与表情预设（机器可读目录见 `catalog/actions.json`）。所有项均支持 `components="all" | "motion" | "visual"`、站立静态执行、`repeat_for_ms` 循环，以及同名 `robot.expression.show(name, ...)` 表情展示。运行时仍应与 `await robot.capabilities(ctx)` 取交集。
+以下 22 项为默认预装在机器人设备上的动作与表情预设（机器可读目录见 `catalog/actions.json`）。所有项均支持 `components="all" | "motion" | "visual"`、站立静态执行、`repeat_for_ms` 循环，以及同名 `robot.expression.show(name, ...)` 表情展示。运行时仍应与 `await robot.capabilities(ctx)` 取交集。
 
 | 分类 | 预设名称（`name`）与中文含义 |
 | --- | --- |
-| 正向情绪（7 项） | `HAPPINESS`（开心）、`PLEASURE`（愉悦）、`EXCITED_B`（兴奋）、`LOVE`（喜爱）、`PROUD`（骄傲）、`TRUST`（信任）、`SURPRISE`（惊讶） |
+| 正向情绪（5 项） | `PLEASURE`（愉悦）、`EXCITED_B`（兴奋）、`LOVE`（喜爱）、`TRUST`（信任）、`SURPRISE`（惊讶） |
 | 负向情绪（9 项） | `DOUBT`（疑惑）、`SAD`（难过）、`WORRY`（担忧）、`NERVOUS`（紧张）、`FEAR`（害怕）、`REGRET`（懊悔）、`DISLIKE`（嫌弃）、`DISPLEASED`（不满）、`SIGN`（叹气） |
-| 待机与休息（9 项） | `DEEP_BREATHE`（深呼吸）、`HIGH_BREATHE`（急促呼吸）、`LOW_BREATHE`（轻缓呼吸）、`YAWN`（打哈欠）、`REST`（休息）、`SIT_WITHHEAD`（坐下抬头）、`LOOK_AROUND_B`（环顾四周）、`LIFE_LOOP_GROUP_A`（自然待机 A）、`LIFE_LOOP_GROUP_B`（自然待机 B） |
-| 表演类（2 项） | `SING_A`（唱歌）、`SAXOPHONE`（吹萨克斯） |
+| 待机与休息（7 项） | `DEEP_BREATHE`（深呼吸）、`LOW_BREATHE`（轻缓呼吸）、`YAWN`（打哈欠）、`REST`（休息）、`SIT_WITHHEAD`（坐下抬头）、`LOOK_AROUND_B`（环顾四周）、`LIFE_LOOP_GROUP_A`（自然待机 A） |
+| 表演类（1 项） | `SING_A`（唱歌） |
 
 #### 单独调用、跨模态自由混搭与随机编排
 

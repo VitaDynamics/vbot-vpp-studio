@@ -15,7 +15,7 @@ This repository is an **agent-native development workspace** for building, simul
    - Voice-driven robot tools -> `templates/agent-mcp-app` (`python310-s100-v1`, `SKILL.md` + `contracts/mcp-tools.json`).
    - Hardware H.265/H.264 decode -> `templates/vpu-codec-app` (`codec.vpu.v1` + `components.device.executables`).
    - Camera capability selection: use `camera.jpeg.v1` (`robot.camera.capture_jpeg()`, 1 Hz limit) for **photo / snapshot / low-frequency still-image** apps; use `camera.{left|right}.video.h265*.v1` (`robot.camera.open_video()`, optionally paired with `codec.vpu.v1` for hardware decode) for **video / live-streaming / recording / continuous visual** tasks — never poll JPEG capture to emulate video.
-   - Action & expression composition: check `catalog/actions.json` for the 27 default preset names and intersect with `await robot.capabilities(ctx)` at runtime; `robot.expression.show()` accepts preset name strings only (never pass numeric IDs). Use `components="motion"` on `robot.actions.play()` when mixing custom expressions, ear lights, or audio, or when building random sequences.
+   - Action & expression composition: check `catalog/actions.json` for the 22 default preset names and intersect with `await robot.capabilities(ctx)` at runtime; `robot.expression.show()` accepts preset name strings only (never pass numeric IDs). Use `components="motion"` on `robot.actions.play()` when mixing custom expressions, ear lights, or audio, or when building random sequences.
    - `max_hz` limits: never pass `max_hz` above a capability's `max_hz` in `catalog/capabilities.json` (the host rejects out-of-range values with `AppError("BAD_REQUEST")` instead of clamping), and never pass `max_hz` to capabilities with `supports_max_hz_downsample: false` (events, H.265, microphone, remote utterances).
    - Public LAN HTTP convention: name the service `"web"` in `manifest.json` (`/apps/<app_id>/web/`), mount frontend entry on `GET /`, static files on `/assets/*`, backend APIs on `/api/*`, and use relative `./api/...` & `./assets/...` URLs in frontend code (never root-absolute `/api/...`).
    - Upgrade & data boundary: VPP 1.0.0 does **not** support lossless in-place upgrades; upgrading does not preserve `/data`, and uninstalling + reinstalling cannot restore prior `/data`.
@@ -41,7 +41,7 @@ This repository is an **agent-native development workspace** for building, simul
 ## Machine-Readable Truth Sources
 
 - `catalog/capabilities.json` — All supported VPP 1.0.0 capabilities, prerequisites, and bandwidth limits.
-- `catalog/actions.json` — Default 27 preset actions and expressions (preset names only, no numeric IDs).
+- `catalog/actions.json` — Default 22 preset actions and expressions (preset names only, no numeric IDs).
 - `catalog/sdk-api-index.json` — Public `vbot_app_sdk` classes, methods, and typed `models`.
 - `catalog/error-codes.json` — Standard `AppError.code` taxonomy.
 - `catalog/runtime-packages.json` — Pre-installed Python 3.10 packages on device.

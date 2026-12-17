@@ -41,10 +41,12 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
 
         catalog = json.loads((REPO_ROOT / "catalog" / "actions.json").read_text(encoding="utf-8"))
         entries = catalog["actions"]
-        self.assertEqual(len(entries), 27)
+        self.assertEqual(len(entries), 22)
         names = [e["name"] for e in entries]
-        self.assertEqual(len(set(names)), 27)
+        self.assertEqual(len(set(names)), 22)
         self.assertTrue(all("id" not in e for e in entries))
+        for removed in ("HIGH_BREATHE", "HAPPINESS", "PROUD", "SAXOPHONE", "LIFE_LOOP_GROUP_B"):
+            self.assertNotIn(removed, names)
 
         dev = VirtualDeviceState()
         self.assertEqual([a["name"] for a in dev.actions_catalog], names)
@@ -75,7 +77,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
         p_act = subprocess.run(cli + ["actions", "--format", "json"], capture_output=True, text=True, check=True)
         res_act = json.loads(p_act.stdout)
         total_presets = sum(len(v) for v in res_act["action_expression_presets"].values())
-        self.assertEqual(total_presets, 27)
+        self.assertEqual(total_presets, 22)
 
         p_tel = subprocess.run(cli + ["teleop", "--with-guide"], capture_output=True, text=True, check=True)
         self.assertIn("### 3.17", p_tel.stdout)
