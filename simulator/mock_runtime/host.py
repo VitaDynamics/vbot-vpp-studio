@@ -1772,7 +1772,9 @@ class MockVppHost:
             def push_once() -> None:
                 if st["capability"].endswith(".v1") and ".video.h265" in st["capability"]:
                     cam = "left" if ".left." in st["capability"] else "right"
-                    self.device.push_h265_frame(camera=cam, profile=st.get("profile") or "full")
+                    cap = st["capability"]
+                    prof = "quarter" if ".quarter." in cap else ("half" if ".half." in cap else "full")
+                    self.device.push_h265_frame(camera=cam, profile=st.get("profile") or prof)
                 elif st["capability"] == "audio.microphone.v1":
                     self.device.push_mic_pcm()
                 elif st["capability"] == "perception.bev_map.v1":

@@ -214,8 +214,12 @@ class VirtualDeviceState:
         self._touch_total: int = 0
         self._touch_boot: int = 0
 
-        # Default H.265 Annex B IDR sample (synthetic NAL for pipeline testing)
-        self.default_h265_au: bytes = b"\x00\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x5d\xac\x09"
+        # Default H.265 Annex B IDR sample (load real VPS+SPS+PPS+IDR fixture when present)
+        _h265_fixture = Path(__file__).resolve().parents[1] / "fixtures" / "sample_h265_annexb.h265"
+        if _h265_fixture.is_file():
+            self.default_h265_au: bytes = _h265_fixture.read_bytes()
+        else:
+            self.default_h265_au = b"\x00\x00\x00\x01\x40\x01\x0c\x01\xff\xff\x01\x60\x00\x00\x03\x00\x90\x00\x00\x03\x00\x00\x03\x00\x5d\xac\x09"
         # Default 6-channel 16kHz 20ms s16LE PCM frame (320 * 6 * 2 = 3840 bytes)
         self.default_mic_pcm: bytes = b"\x00" * (320 * 6 * 2)
         # Default 1-second ADPCM utterance (63 frames * 131 bytes)

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VBOT Skydive Cockpit</title>
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+<body data-instance-id="__INSTANCE_ID__" data-app-id="__APP_ID__">
+  <!-- High-contrast HUD bar tailored for continuous video reading by Computer Use Agents -->
+  <header class="hud-bar">
+    <div class="hud-brand">
+      <span class="dot" id="conn-dot"></span>
+      <strong>VBOT SKYDIVE COCKPIT</strong>
+    </div>
+    <div class="hud-pills">
+      <span class="pill" id="hud-posture">POSTURE: --</span>
+      <span class="pill" id="hud-teleop">TELEOP: READY</span>
+      <span class="pill pill-cmd" id="hud-last">LAST: IDLE</span>
+      <span class="pill" id="hud-battery">BAT: --%</span>
+      <span class="pill" id="hud-odom">ODOM: 0.0, 0.0 / 0°</span>
+    </div>
+    <button class="btn-prompt" id="btn-copy-prompt" type="button">Copy Skydive Prompt</button>
+  </header>
+
+  <main class="cockpit-grid">
+    <!-- Left: First-Person Camera View + 2D Detection Overlay + L/C/R alignment guides -->
+    <section class="panel vision-panel">
+      <div class="panel-head">
+        <span>ROBOT FPV VIEW (H.265 30FPS LIVE)</span>
+        <div class="vision-actions">
+          <span class="stream-badge" id="stream-badge">H.265 CONNECTING...</span>
+          <button class="btn-mini" id="btn-reconnect-video" type="button">Reconnect</button>
+          <button class="btn-mini" id="btn-snap" type="button">HD Snapshot</button>
+        </div>
+      </div>
+
+      <div class="clearance-banner clear" id="clearance-banner">
+        FRONT CLEAR: -- m
+      </div>
+
+      <div class="viewport-wrap">
+        <video id="fpv-video" autoplay muted playsinline></video>
+        <img id="fpv-img" alt="Robot FPV Fallback" hidden />
+        <canvas id="overlay-canvas"></canvas>
+        <div class="zone-labels">
+          <span>LEFT</span>
+          <span>CENTER</span>
+          <span>RIGHT</span>
+        </div>
+      </div>
+
+      <div class="detections-strip" id="detections-strip">
+        DETECTED OBJECTS: none
+      </div>
+    </section>
+
+    <!-- Right: BEV Obstacle Radar + Discrete Step Controls + Expressions + TTS -->
+    <section class="right-column">
+      <!-- BEV Radar + Safety Guard -->
+      <div class="panel radar-panel">
+        <div class="panel-head">
+          <span>BEV OBSTACLE RADAR &amp; DEPTH</span>
+          <label class="toggle-label">
+            <input type="checkbox" id="chk-auto-brake" checked />
+            <span>Auto-Brake (&lt;0.45m)</span>
+          </label>
+        </div>
+        <div class="radar-body">
+          <canvas id="bev-canvas" width="160" height="160"></canvas>
+          <div class="radar-metrics">
+            <div><span>Front Clearance</span><strong id="m-clear">-- m</strong></div>
+            <div><span>Depth Center</span><strong id="m-depth">-- m</strong></div>
+            <div><span>BEV Front Cells</span><strong id="m-bev">0</strong></div>
+            <div class="sensor-badges" id="sensor-badges"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Discrete Step Drive Pad -->
+      <div class="panel drive-panel">
+        <div class="panel-head">
+          <span>DISCRETE STEP DRIVE (1 CLICK = BOUNDED STEP)</span>
+          <span class="kbd-hint">Keys: W/A/S/D/Q/E · Space = STOP</span>
+        </div>
+
+        <button class="btn-stop" id="btn-stop" type="button">STOP ALL (SPACE)</button>
+
+        <div class="drive-grid">
+          <button class="btn-drive" data-move="turn_left" type="button">↺ TURN LEFT 90°<small>(Q)</small></button>
+          <button class="btn-drive btn-primary" data-move="forward" type="button">↑ FORWARD 1.0m<small>(W)</small></button>
+          <button class="btn-drive" data-move="turn_right" type="button">↻ TURN RIGHT 90°<small>(E)</small></button>
+
+          <button class="btn-drive" data-move="strafe_left" type="button">← STRAFE LEFT<small>(A)</small></button>
+          <button class="btn-drive" data-move="creep" type="button">↑ CREEP 0.25m<small>(SLOW)</small></button>
+          <button class="btn-drive" data-move="strafe_right" type="button">→ STRAFE RIGHT<small>(D)</small></button>
+
+          <button class="btn-drive" data-posture="stand" type="button">STAND UP</button>
+          <button class="btn-drive" data-move="backward" type="button">↓ BACK 0.3m<small>(S)</small></button>
+          <button class="btn-drive" data-posture="lie_down" type="button">LIE DOWN</button>
+        </div>
+
+        <div class="posture-head-row">
+          <button class="btn-sub" data-head="left" type="button">HEAD LEFT</button>
+          <button class="btn-sub" data-head="center" type="button">HEAD CENTER</button>
+          <button class="btn-sub" data-head="right" type="button">HEAD RIGHT</button>
+          <button class="btn-sub" data-head="up" type="button">HEAD UP</button>
+        </div>
+      </div>
+
+      <!-- Embodied Expressions & TTS -->
+      <div class="panel interact-panel">
+        <div class="panel-head">
+          <span>EXPRESSIONS &amp; ROBOT VOICE (TTS)</span>
+          <span class="kbd-hint">22 Verified Presets Safe Subset</span>
+        </div>
+        <div class="action-grid" id="action-grid"></div>
+        <form class="tts-row" id="tts-form">
+          <input id="tts-input" type="text" maxlength="80" placeholder="Type what the robot should say (max 80 chars)..." />
+          <button class="btn-speak" type="submit">SPEAK</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./assets/app.js"></script>
+</body>
+</html>

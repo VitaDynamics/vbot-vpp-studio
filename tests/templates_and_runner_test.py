@@ -458,11 +458,24 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
             ("AGENTS.md", "AGENTS.zh-CN.md"),
             ("CHANGELOG.md", "CHANGELOG.zh-CN.md"),
             ("docs/compatibility.md", "docs/compatibility.zh-CN.md"),
+            ("docs/tutorials/skydive-teleop-cockpit.md", "docs/tutorials/skydive-teleop-cockpit.zh-CN.md"),
         ):
             en_text = (REPO_ROOT / en_rel).read_text(encoding="utf-8")
             zh_text = (REPO_ROOT / zh_rel).read_text(encoding="utf-8")
             self.assertIn(Path(zh_rel).name, en_text)
             self.assertIn(Path(en_rel).name, zh_text)
+
+    def test_examples_skydive_cockpit_check_pack_validate(self):
+        app_dir = REPO_ROOT / "examples" / "skydive-cockpit"
+        chk = check_app(app_dir)
+        self.assertTrue(chk["ok"], f"skydive-cockpit check failed: {chk}")
+        self.assertEqual(chk["warnings"], [])
+        with tempfile.TemporaryDirectory() as tmp:
+            out_vbot = Path(tmp) / "skydive-cockpit-1.0.0.vbot"
+            packed = pack(app_dir, out_vbot)
+            checked = validate(out_vbot)
+            self.assertEqual(packed.manifest["app_id"], "skydive-cockpit")
+            self.assertEqual(checked.payload_digest, packed.payload_digest)
 
 
 if __name__ == "__main__":

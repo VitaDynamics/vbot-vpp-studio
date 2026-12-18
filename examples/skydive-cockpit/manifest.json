@@ -1,0 +1,52 @@
+{
+  "spec_version": "1.0.0",
+  "app_id": "skydive-cockpit",
+  "version": "1.0.0",
+  "display": {
+    "name": "Skydive 具身驾驶舱",
+    "description": "面向 OpenAI Skydive 等实时桌面视觉 Agent 的 VPP 1.0.0 局域网网页遥控驾驶舱示例"
+  },
+  "components": {
+    "device": {
+      "target": "s100",
+      "runtime": "python",
+      "entry": "device/main.py",
+      "dependencies": "device/requirements.lock"
+    }
+  },
+  "services": {
+    "web": {
+      "protocol": "http",
+      "exposure": "lan"
+    }
+  },
+  "compatibility": {
+    "runtime_profile": "python310-s100-v1",
+    "required_capabilities": [
+      "services.http.v1",
+      "services.http.state.v1",
+      "robot.teleop.v1",
+      "robot.operations.v1",
+      "tts.speak.v1",
+      "device.data.v1",
+      "device.streams.v1",
+      "sensor.bms_state.v1",
+      "motion.state.v1",
+      "camera.left.video.h265.quarter.v1"
+    ],
+    "optional_capabilities": [
+      "camera.jpeg.v1",
+      "navigation.odometry.v1",
+      "perception.detections2d.v1",
+      "perception.bev_map.v1",
+      "perception.depth.v1"
+    ]
+  },
+  "limits": {
+    "resource_profile": "perception-small-v1"
+  },
+  "data": {
+    "schema_version": 1,
+    "private_directory": true
+  }
+}

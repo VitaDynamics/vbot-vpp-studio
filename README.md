@@ -4,7 +4,7 @@
 
 **An agent-native studio for designing, simulating, testing, and packaging VPP 1.0.0 robot applications.**
 
-[Developer Guide](docs/guides/vpp-sdk-developer-guide.md) · [Agent Quickstart](docs/agents/README.md) · [Local Simulator](simulator/README.md) · [Compatibility](docs/compatibility.md) · [SDK Setup](sdk/README.md) · [Contributing Standard](CONTRIBUTING.md) · [CNB Mirror (Mainland China)](https://cnb.cool/Vbot/vbot-vpp-studio)
+[Developer Guide](docs/guides/vpp-sdk-developer-guide.md) · [Tutorials](docs/tutorials/README.md) · [Examples](examples/README.md) · [Agent Quickstart](docs/agents/README.md) · [Local Simulator](simulator/README.md) · [Compatibility](docs/compatibility.md) · [SDK Setup](sdk/README.md) · [Contributing Standard](CONTRIBUTING.md) · [CNB Mirror (Mainland China)](https://cnb.cool/Vbot/vbot-vpp-studio)
 
 VBOT VPP Studio equips both developers and Coding Agents (Codex, Claude Code, Cursor, OpenCode, Antigravity) with everything needed to go from a natural-language idea to a validated `.vbot` application package for **VPP 1.0.0** (`vbot_app_sdk 1.0.0`; see [Compatibility Matrix](docs/compatibility.md) for supported robot system versions):
 
@@ -13,7 +13,7 @@ VBOT VPP Studio equips both developers and Coding Agents (Codex, Claude Code, Cu
 - **Task-Oriented Agent Skills (`skills/`)**: End-to-end workflows discovered automatically via `.agents/skills/` and `.claude/skills/`.
 - **Protocol-Faithful Local Simulator (`simulator/mock_runtime/`, `simulator/fixtures/`)**: Run unmodified VPP apps locally without a physical robot, complete with capability enforcement, virtual USB storage, binary PCM/media streams, standard test media fixtures, and sensor/event/fault injection.
 - **Zero-Dependency Packager & Checker (`tools/`)**: Static capability leak checks, `.vbot` packaging, and strict validation using pure Python 3.10+ stdlib.
-- **Starter Templates & Recipes (`templates/`, `recipes/`)**: Production-ready scaffolds for Device Web apps, Agent MCP+Skill apps, Skill-only packages, and S100 hardware VPU codec apps.
+- **Starter Templates, Recipes & Showcase Examples (`templates/`, `recipes/`, `examples/`)**: Production-ready scaffolds plus complete hands-on tutorials—try the [10-Minute OpenAI Skydive Embodied Cockpit Tutorial](docs/tutorials/skydive-teleop-cockpit.md) ([`examples/skydive-cockpit`](examples/skydive-cockpit/)).
 
 ## Quick Start with a Coding Agent
 

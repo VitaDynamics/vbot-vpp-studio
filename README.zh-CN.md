@@ -4,7 +4,7 @@
 
 **面向任意 Coding Agent 与开发者的 VPP 1.0.0 机器人应用开发、仿真与打包工坊。**
 
-[SDK 完整开发指南](docs/guides/vpp-sdk-developer-guide.md) · [Coding Agent 使用指引](docs/agents/README.zh-CN.md) · [本地仿真器说明](simulator/README.zh-CN.md) · [版本兼容矩阵](docs/compatibility.zh-CN.md) · [SDK 离线安装说明](sdk/README.zh-CN.md) · [能力与文档维护规范](CONTRIBUTING.zh-CN.md) · [腾讯 CNB 国内镜像](https://cnb.cool/Vbot/vbot-vpp-studio)
+[SDK 完整开发指南](docs/guides/vpp-sdk-developer-guide.md) · [实战教程](docs/tutorials/README.zh-CN.md) · [官方示例](examples/README.zh-CN.md) · [Coding Agent 使用指引](docs/agents/README.zh-CN.md) · [本地仿真器说明](simulator/README.zh-CN.md) · [版本兼容矩阵](docs/compatibility.zh-CN.md) · [SDK 离线安装说明](sdk/README.zh-CN.md) · [能力与文档维护规范](CONTRIBUTING.zh-CN.md) · [腾讯 CNB 国内镜像](https://cnb.cool/Vbot/vbot-vpp-studio)
 
 `vbot-vpp-studio` 面向 **VPP 1.0.0**（`vbot_app_sdk 1.0.0`，支持的机器人系统软件版本见[版本兼容矩阵](docs/compatibility.zh-CN.md)），提供从需求设计、编码实现、本地仿真验证到 `.vbot` 打包校验的全链路工具与 Agent 工作流：
 
@@ -13,7 +13,7 @@
 - **Agent 任务工作流（`skills/`）**：自动适配 Codex / Claude Code / Cursor / Antigravity（通过 `.agents/skills` 与 `.claude/skills` 软链）。
 - **协议级本地仿真器（`simulator/mock_runtime/`、`simulator/fixtures/`）**：无需真机即可在开发机原生运行未经修改的 VPP 应用，内置标准测试素材，支持全量控制/媒体/U 盘/传感器/事件流与能力门禁校验。
 - **零依赖打包与静态检查器（`tools/`）**：纯 Python 3.10+ 标准库即可执行 `check`、`pack-app` 与 `validate`。
-- **官方模板与能力配方（`templates/`、`recipes/`）**：覆盖纯 Device Web、Device+Agent MCP、纯 Skill 内容包及地瓜 S100 硬件 VPU 编解码应用。
+- **官方模板、能力配方与实战示例（`templates/`、`recipes/`、`examples/`）**：覆盖纯 Device Web、Device+Agent MCP、纯 Skill 内容包、S100 硬件 VPU 编解码应用与完整实战教程——推荐体验 [10 分钟接入 OpenAI Skydive 具身驾驶舱实战教程](docs/tutorials/skydive-teleop-cockpit.zh-CN.md)（[`examples/skydive-cockpit`](examples/skydive-cockpit/)）。
 
 ## 用 Coding Agent 一句话开发 VPP 应用
 
