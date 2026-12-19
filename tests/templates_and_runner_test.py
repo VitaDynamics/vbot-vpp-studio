@@ -83,6 +83,14 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
         self.assertIn("### 3.17", p_tel.stdout)
         self.assertIn("recipes/09-teleop-joystick-control/recipe.py", p_tel.stdout)
 
+        power = subprocess.run(cli + ["power", "--format", "json"], capture_output=True, text=True, check=True)
+        info = json.loads(power.stdout)
+        self.assertEqual({c["id"] for c in info["capabilities"]}, {"system.power_state.v1", "system.power_control.v1"})
+        self.assertIn("device.System", {a["symbol"] for a in info["apis"]})
+        zone = subprocess.run(cli + ["timezone", "--format", "json"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(zone.stdout)["capabilities"], [])
+        self.assertIn("recipes/11-timezone-and-power/recipe.py", json.loads(zone.stdout)["recipes"])
+
         p_err = subprocess.run(cli + ["errors", "--format", "json"], capture_output=True, text=True, check=True)
         self.assertIn("BAD_REQUEST", json.loads(p_err.stdout)["error_categories"]["arguments_and_protocol"])
 
@@ -218,6 +226,11 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
             res = check_app(app_dir)
             self.assertFalse(res["ok"])
             self.assertTrue(any("tts.speak.v1" in e for e in res["errors"]))
+
+            # An application's own device controller needs no robot power permission.
+            (app_dir / "device/main.py").write_text(
+                "display.system.set_power_saving(True)\n", encoding="utf-8")
+            self.assertTrue(check_app(app_dir)["ok"])
 
             # Also verify static checker detects undeclared BEV & Depth stream calls
             (app_dir / "device" / "main.py").write_text(

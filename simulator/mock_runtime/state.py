@@ -178,6 +178,10 @@ class VirtualDeviceState:
         self._subscribers: dict[str, list[Callable[[dict[str, Any]], None]]] = {}
         self._stream_pushers: dict[str, list[Callable[[bytes, dict[str, Any]], None]]] = {}
 
+        # Acceptance and actual power state are independent in the simulator.
+        self.power_saving_request: bool | None = None
+        self.set_power_saving(False)
+
         # Default initial states
         self.set_battery(soc_percent=86.5, voltage_mv=24800, current_ma=-1200, charge_state="IDLE")
         self.set_odometry(x=0.0, y=0.0, z=0.35)
@@ -324,6 +328,11 @@ class VirtualDeviceState:
         return self._states.get(capability)
 
     # ---- Public state & event injection helpers ----
+
+    def set_power_saving(self, enabled: bool) -> None:
+        if type(enabled) is not bool:
+            raise ValueError("enabled must be a boolean")
+        self._publish_state("system.power_state.v1", {"in_power_saving": enabled})
 
     def set_battery(
         self,

@@ -14,3 +14,4 @@
 - [`08-s100-vpu-h265-decode`](08-s100-vpu-h265-decode/README.zh-CN.md) — 地瓜 S100 硬件 VPU H.265 直解（`codec.vpu.v1`）（[`recipe.py`](08-s100-vpu-h265-decode/recipe.py)）
 - [`09-teleop-joystick-control`](09-teleop-joystick-control/README.zh-CN.md) — 归一化摇杆遥控输入（`robot.teleop.v1`）（[`recipe.py`](09-teleop-joystick-control/recipe.py)）
 - [`10-bev-map-and-depth-streams`](10-bev-map-and-depth-streams/README.zh-CN.md) — 只读 BEV 占用高度栅格与校正深度图流（`perception.bev_map.v1`、`perception.depth.v1`）（[`recipe.py`](10-bev-map-and-depth-streams/recipe.py)）
+- [`11-timezone-and-power`](11-timezone-and-power/README.zh-CN.md) — 本地时间、低功耗订阅与传感器采样（[`recipe.py`](11-timezone-and-power/recipe.py)）

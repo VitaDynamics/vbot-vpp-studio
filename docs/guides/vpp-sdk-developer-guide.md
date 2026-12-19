@@ -29,6 +29,7 @@
    - [3.15 IPv4 出站联网（network.internet.v1）](#315-ipv4-出站联网networkinternetv1)
    - [3.16 硬件 VPU 编解码直通（codec.vpu.v1）](#316-硬件-vpu-编解码直通codecvpuv1)
    - [3.17 遥控输入（robot.teleop.v1）](#317-遥控输入robotteleopv1)
+   - [3.18 时区与低功耗](#318-时区与低功耗)
 4. [超时约定、错误码与工程最佳实践](#4-超时约定错误码与工程最佳实践)
 5. [使用 SDK 从零开发、构建与部署完整 VPP 应用](#5-使用-sdk-从零开发构建与部署完整-vpp-应用)
 6. [附录：能力边界说明](#6-附录能力边界说明)
@@ -44,6 +45,7 @@
 | 能力域 | 核心特性 |
 | --- | --- |
 | **应用形态与服务入口** | 支持 **纯 Device**、**纯 Agent（Skill-only）**、**Device + Agent** 三种应用形态；支持 **公开 LAN HTTP 服务** 与 **内部 MCP 工具 + Skill** 协同 |
+| **时区与低功耗** | 使用设备本地时间或指定城市时区，订阅低功耗状态和请求切换 |
 | **机器人动作与交互** | 预置动作发现与单次/有限循环播放、屏幕表情、6 种模式 RGB 耳灯、站立/趴下/头部角度控制、归一化摇杆遥控输入（`robot.teleop.v1`）、统一任务组取消与输入打断观测 |
 | **音频与语音输出** | 文本 TTS 播报、16 kHz 单声道原始 PCM 流式推流与音频焦点观测、平台解码 MP3/FLAC/WAV 音频文件播放（含暂停/跳转/音量/无缝接歌） |
 | **屏幕与视频展示** | JPEG/PNG/GIF 单图展示与 1,000 项轮播（支持 `crossfade`/`fade_black`/`slide` 转场与遮挡暂停）、MP4/MOV/M4V 本地视频播放（H.264/H.265 + AAC-LC/MP3 伴音） |
@@ -317,6 +319,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `robot.operations.v1` | — | `actions.play`、`expression.show`、`ear_light.set`、`motion.stand/lie_down/head`、`Operation` |
 | `robot.operations.loop.v1` | `robot.operations.v1` | `actions.play(..., repeat_for_ms=...)` 有限循环动作 |
+| `system.power_control.v1` | — | `robot.system.set_power_saving(enabled)` 请求进入或退出低功耗 |
 | `robot.teleop.v1` | — | `robot.teleop.session()` 归一化摇杆遥控输入（`set` / `move_for` / `stop` / `state` / `release`） |
 | `tts.speak.v1` | — | `robot.speak` 文本语音播报 |
 | `audio.session.v1` | — | `robot.open_audio` 与 `AudioSession` 原始 PCM 推流 |
@@ -362,6 +365,7 @@ sequenceDiagram
 | `perception.bev_map.v1` | continuous_media | 512 KiB/s / 1 MiB | **10 Hz**（支持降频） | `robot.vision.open_bev_map` |
 | `perception.depth.v1` | continuous_media | 3 MiB/s / 4 MiB | **10 Hz**（支持降频） | `robot.vision.open_depth` |
 | `speech.events.v1` | event | 64 KiB/s / 256 KiB | 100 Hz（不支持降频，勿传 `max_hz`） | `robot.speech.events` |
+| `system.power_state.v1` | state | 64 KiB/s / 256 KiB | 1 Hz 心跳，变化时另发（不降频） | `robot.system.watch_power_saving()` |
 | `system.firmware_version.motor.v1` | query | 64 KiB/s / 256 KiB | —（单次查询） | `robot.system.motor_firmware.get` |
 | `camera.jpeg.v1` | bounded_result | 4 MiB/s / ~4.05 MiB | 1 Hz 冷却限频（超频报 `RATE_LIMITED`） | `robot.camera.capture_jpeg` |
 | `camera.{left\|right}.video.h265.v1` | continuous_media | 3 MiB/s / 8 MiB | 60 Hz（不支持降频，勿传 `max_hz`） | `robot.camera.open_video(profile="full")` |
@@ -373,7 +377,7 @@ sequenceDiagram
 ### 2.5 资源档位与沙箱边界
 
 - **可选 `limits.resource_profile`**：
-  - `device-state-small-v1`：轻量状态/事件监控类应用（2 MiB/s 数据输出配额，**不足以承载 4 MiB/s 的 `camera.jpeg.v1`**）。
+  - `device-state-small-v1`：轻量状态/事件监控类应用，包括低功耗订阅（2 MiB/s 数据输出配额，**不足以承载 4 MiB/s 的 `camera.jpeg.v1`**）。
   - `audio-small-v1`：音频/媒体/交互类应用。
   - `perception-small-v1`：视觉/抓拍/视频流、BEV 栅格、深度图与多传感器感知类应用（使用 `camera.jpeg.v1`、H.265 流、`perception.bev_map.v1` 或 `perception.depth.v1` 时推荐选择此档）。
 - **Device 共享资源池**：
@@ -2263,6 +2267,68 @@ async def teleop_walk_demo(robot: Robot) -> dict:
 
 ---
 
+### 3.18 时区与低功耗
+
+**时间调度**无需声明能力。在支持此功能的设备上，Device 应用默认使用设备本地时间。设备更改时区后，重启应用即可使用新时区。本地时区不可用时默认使用 UTC。指定城市需要设备提供对应的时区数据，找不到时 `ZoneInfo` 会抛出 `ZoneInfoNotFoundError`。
+
+```python
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+now = datetime.now(timezone.utc)
+local_time = now.astimezone()
+london_time = now.astimezone(ZoneInfo("Europe/London"))
+```
+
+升级时检查旧应用的定时任务和按日统计。原先按 UTC 分日的逻辑应显式使用 UTC。对本地时间手动加过时差的代码应移除重复偏移。
+
+**低功耗状态**需要 `device.data.v1` 和 `system.power_state.v1`。按需读取快照可用 `sample = await robot.data.get("system.power_state.v1", ctx)`，布尔值在 `sample.value.in_power_saving`。快照可能复用 `max_age_ms` 内的缓存（默认 2000 ms）。该能力不支持 `data.query`。
+
+持续监测使用 `robot.system.watch_power_saving()`。准备、进入、保持和退出低功耗期间均为 `True`，恢复正常后为 `False`。订阅从下一条有效状态开始，正常每秒收到一次布尔值，状态切换时可能额外收到更新。重复心跳不代表模式改变。用首帧初始化采样策略，正常接收期间只处理变化。
+
+等待首帧、处于低功耗或状态未知时暂停采样。示例连续 3 秒未收到状态就重新订阅。开始处理首帧后，断流或取消监测会触发 `on_change(None)`。监测任务会等待暂停回调和订阅清理都完成后再退出。如果回调写入有界队列，请在监测任务退出前保持消费，避免阻塞回调。SDK 只推送布尔值。仅在 `saving is False` 且传感器返回新的有效数据后恢复采样。
+
+```python
+import asyncio
+
+async def monitor_power(robot, on_change):
+    async def finish(frame, previous):
+        frame.cancel()
+        try:
+            if previous is not None:
+                await on_change(None)
+        finally:
+            await asyncio.gather(frame, return_exceptions=True)
+
+    while True:
+        previous = None
+        async with robot.system.watch_power_saving() as states:
+            try:
+                while True:
+                    # Python 3.10 下收帧与取消同时发生时，仍响应取消。
+                    frame = asyncio.create_task(anext(states))
+                    done, _ = await asyncio.wait({frame}, timeout=3)
+                    if not done:
+                        break
+                    saving = frame.result()
+                    if saving != previous:
+                        previous = saving
+                        await on_change(saving)
+            finally:
+                closing = asyncio.create_task(finish(frame, previous))
+                try:
+                    await asyncio.shield(closing)
+                except asyncio.CancelledError:
+                    await closing
+                    raise
+```
+
+订阅使用有界队列，处理函数应尽快返回。请勿传入 `max_hz`。退出 `async with` 时自动释放订阅。其他订阅异常交给调用方处理。
+
+**切换低功耗**需要独立的 `system.power_control.v1`。仅在用户明确操作且现场安全时调用 `await robot.system.set_power_saving(enabled)`。参数必须是布尔值，`True` 请求进入，`False` 请求退出。进入可能触发自动趴下。返回 `None` 表示请求已受理。如需确认结果，请同时声明订阅权限。请求受理后可重新订阅，避免误用切换前的缓存或排队数据。退出时等到 `False`，再等待目标传感器的新有效数据。设备拒绝时返回 `POWER_CONTROL_REJECTED`，调用失败时返回 `POWER_CONTROL_FAILED`，等待超时可能返回 `POWER_CONTROL_TIMEOUT`。遇到 `BROKER_UNAVAILABLE` 时，`retryable` 为 `False`。超时或应答丢失时先确认状态，请勿自动重试。
+
+见[可独立使用的时区、传感器采样和开关示例](../../recipes/11-timezone-and-power/README.zh-CN.md)。
+
 ## 4. 超时约定、错误码与工程最佳实践
 
 ### 4.1 SDK 默认超时总表
@@ -2276,6 +2342,7 @@ async def teleop_walk_demo(robot: Robot) -> dict:
 | `AudioSession`: `write` / `wait_playing` / `state` / `finish` | 3 s / 6 s / 5 s / 8 s | `write` 失败关闭连接且不自动重放帧，需经 `cancel_task` 清理后用新任务续播 |
 | `FilePlayback`: `play_file` / 控制指令 / 控制收敛 / `wait_started` | 5 s / 10 s / 15 s / 默认 70 s | 先查 `playback.state()` 对账再决策 |
 | `UsbStorage`: `snapshot` / `read` / `list_files` | 5 s / 5 s / 10 s | `watch()` 对 `BROKER_UNAVAILABLE` 会自动退避重连 |
+| `system.set_power_saving` | SDK 3 s | 超时后通过订阅确认状态，不自动重发 |
 | `DeviceData`: `get` / `query` | `timeout_ms / 1000 + 1` s（`timeout_ms` 上限 5000） | 区分 `NO_DATA`、`STALE_DATA` 与 `SOURCE_UNAVAILABLE` |
 
 ### 4.2 常见错误码速查表
@@ -2285,6 +2352,7 @@ async def teleop_walk_demo(robot: Robot) -> dict:
 | **配置与上下文** | `CONFIG_MISSING`、`CONFIG_INVALID`、`INVALID_CONTEXT` | 核对运行环境与平台启动方式；不要手工伪造运行配置 |
 | **能力与配额** | `CAPABILITY_NOT_DECLARED`、`CAPABILITY_UNAVAILABLE`、`RESOURCE_EXHAUSTED`、`BUSY`、`RATE_LIMITED`、`NO_NETWORK_SLOT` | 核对清单声明与前置依赖；可选能力做功能隐藏/降级；`RATE_LIMITED` 按 `retry_after_ms` 等待 |
 | **参数与协议** | `BAD_REQUEST`、`INVALID_ARGUMENT`、`INVALID_POSITION`、`INVALID_DURATION`、`INVALID_INTERVAL`、`INVALID_TRANSITION`、`INVALID_VOLUME`、`UNSUPPORTED_PROFILE`、`REQUEST_TOO_LARGE`、`DATA_PROTOCOL` | 检查参数范围、类型、JSON Schema 或数据结构投影 |
+| **低功耗开关** | `POWER_CONTROL_REJECTED`、`POWER_CONTROL_FAILED`、`POWER_CONTROL_TIMEOUT` | 设备拒绝、调用失败或等待超时。确认实际功耗状态后再决定下一步。 |
 | **所有权与幂等** | `REQUEST_CONFLICT`、`TASK_CANCELLED`、`RUN_REVOKED`、`FOREIGN_OPERATION`、`FOREIGN_SESSION`、`OPERATION_EXPIRED` | 同 ID 重试不得改参数；已取消 `task_id` 不可复用，新业务生成新 ID |
 | **U 盘与文件源** | `SOURCE_GONE`、`SOURCE_CHANGED`、`STALE_CURSOR`、`INVALID_PATH` | 废弃旧 `UsbFileRef` 与扫描游标，重新 `snapshot()` + `list_files()` |
 | **音频播放** | `INVALID_AUDIO`、`DECODE_FAILED`、`DECODE_TIMEOUT`、`AUDIO_DURATION_EXCEEDED`、`AUDIO_FOCUS_LOST`、`NOT_NATURAL_END`、`PLAYBACK_NOT_STARTED`、`PLAYBACK_TIMEOUT`、`AUDIO_NOT_PLAYING`、`AUDIO_SEQUENCE`、`AUDIO_TERMINAL` | 区分素材损坏、超长（>600s）与焦点被抢占；被抢占后等待用户显式续播 |
@@ -2531,3 +2599,6 @@ sha256sum /userdata/vbot/vpp-packages/my-assistant-1.0.0.vbot
    - 所有运行中的 Device 共享 3 GiB 内存硬上限（无 swap，默认并发上限 8 个 Device，单进程任务数上限 64）；隔离媒体处理服务单实例受独立内存与任务配额约束。
    - 动作、音频、屏幕与视频共享业务任务生命周期但不提供硬件级逐采样同步；不同数据源的时间戳来自各自时钟源，不可跨时钟直接相减，Python 沙箱用于应用编排而非硬实时闭环控制。
    - 硬件编解码（`codec.vpu.v1`）通过 `components.device.executables`（最多 16 个位于 `device/` 下的 AArch64 ELF 程序）直接调用 S100 硬件 VPU/ION 驱动资源，该类驱动缓冲属于共享硬件资源，须由应用确保及时归还与释放。
+6. **时区和低功耗边界**
+   - 可用的命名时区取决于设备的时区库，模拟器使用开发机时区。依赖设备本地时间的旧包应在升级后复核跨日行为。
+   - 状态快照和订阅均不会唤醒设备。请求退出低功耗后，先等待订阅状态变为 `False`，再等待传感器返回新的有效数据。切换请求不会修改自动省电策略。

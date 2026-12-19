@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import importlib.util
 from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 import uuid
 import wave
@@ -164,6 +166,137 @@ class MockRuntimeFullTest(unittest.IsolatedAsyncioTestCase):
                 st_vis = await sc.state()
                 self.assertEqual(st_vis.state, "showing")
                 await sc.stop()
+
+    async def test_power_monitor_cancellation(self):
+        recipe = _load_recipe("11-timezone-and-power")
+
+        async def frames():
+            if cancel_at == "frame":
+                asyncio.get_running_loop().call_soon(monitor.cancel)
+            yield False
+            try:
+                await asyncio.Future()
+            finally:
+                # The heartbeat timed out. Stop the monitor while the read is closing.
+                monitor.cancel()
+                await asyncio.sleep(0)
+                if cancel_at == "async_pause":
+                    queue.get_nowait()  # Free space for the pending pause notification.
+                updates.append("closed")
+
+        @asynccontextmanager
+        async def watch():
+            yield frames()
+
+        async def on_change(value):
+            if cancel_at == "async_pause":
+                await queue.put(value)
+            updates.append(value)
+            if value is False and cancel_at == "callback":
+                monitor.cancel()
+                await asyncio.sleep(0)
+
+        robot = SimpleNamespace(system=SimpleNamespace(watch_power_saving=watch))
+        for cancel_at, expected in (
+            ("frame", []),
+            ("callback", [False, None]),
+            ("cleanup", [False, None, "closed"]),
+            ("async_pause", [False, "closed", None]),
+        ):
+            with self.subTest(cancel_at=cancel_at):
+                queue = asyncio.Queue(maxsize=1)
+                updates = []
+                monitor = asyncio.create_task(recipe.monitor_power(robot, on_change))
+                with self.assertRaises(asyncio.CancelledError):
+                    await monitor
+                self.assertEqual(updates, expected)
+
+    async def test_power_saving_is_explicit_and_independent_of_status(self):
+        recipe = _load_recipe("11-timezone-and-power")
+        self.assertIsNotNone(recipe.local_now().utcoffset())
+        self.assertEqual(recipe.city_now("Europe/London").tzinfo.key, "Europe/London")
+        read = {"device.data.v1", "system.power_state.v1"}
+        async with MockVppHost(capabilities=read, enforce_capabilities=True) as host:
+            cap = "system.power_state.v1"
+            info = await host.robot.data.describe(cap, CallContext.new())
+            self.assertEqual(info["kind"], "state")
+            self.assertEqual(info["operations"], ["get", "subscribe"])
+            initial = await host.robot.data.get(cap, CallContext.new())
+            self.assertIs(initial.value.in_power_saving, False)
+            self.assertEqual(initial.metadata.capability, cap)
+            record = host.device.get_state_record(cap)
+            record["host_received_monotonic_ns"] -= 3_000_000_000
+            with self.assertRaises(AppError) as stale:
+                await host.robot.data.get(cap, CallContext.new(), timeout_ms=30)
+            self.assertEqual(stale.exception.code, "STALE_DATA")
+            fresh = await host.robot.data.get(cap, CallContext.new())
+            self.assertGreater(fresh.metadata.source_sequence, initial.metadata.source_sequence)
+            self.assertFalse(host.device._subscribers[cap])
+            for code in ("NO_DATA", "STALE_DATA"):
+                host.device.inject_source_fault(cap, code)
+                with self.assertRaises(AppError) as missing:
+                    await host.robot.data.get(cap, CallContext.new())
+                self.assertEqual(missing.exception.code, code)
+            host.device.clear_source_fault(cap)
+            with self.assertRaises(AppError) as unsupported:
+                await host.robot.data.query(cap, {}, CallContext.new())
+            self.assertEqual(unsupported.exception.code, "INVALID_OPERATION")
+            with self.assertRaises(AppError) as denied:
+                await recipe.request_power_change(host.robot, True)
+            self.assertEqual(denied.exception.code, "CAPABILITY_NOT_DECLARED")
+            self.assertIsNone(host.device.power_saving_request)
+            async with host.robot.system.watch_power_saving() as states:
+                self.assertIs(await asyncio.wait_for(anext(states), 2), False)
+                self.assertIs(await asyncio.wait_for(anext(states), 2), False)
+                host.device.set_power_saving(True)
+                host.device.set_power_saving(False)
+                self.assertIs(await asyncio.wait_for(anext(states), 1), True)
+                self.assertIs(await asyncio.wait_for(anext(states), 1), False)
+
+            updates = asyncio.Queue()
+            monitor = asyncio.create_task(recipe.monitor_power(host.robot, updates.put))
+            try:
+                self.assertIs(await asyncio.wait_for(updates.get(), 2), False)
+                host.device.inject_source_fault(cap)
+                self.assertIsNone(await asyncio.wait_for(updates.get(), 4))
+                host.device.clear_source_fault(cap)
+                self.assertIs(await asyncio.wait_for(updates.get(), 2), False)
+                host.device.set_power_saving(False)
+                host.device.set_power_saving(True)
+                self.assertIs(await asyncio.wait_for(updates.get(), 1), True)
+            finally:
+                monitor.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await monitor
+
+        control = {"system.power_control.v1"}
+        async with MockVppHost(capabilities=control, enforce_capabilities=True) as host:
+            with self.assertRaises(AppError) as denied:
+                await host.robot.data.get(cap, CallContext.new())
+            self.assertEqual(denied.exception.code, "CAPABILITY_NOT_DECLARED")
+            with self.assertRaises(AppError) as denied:
+                async with host.robot.system.watch_power_saving():
+                    self.fail("control permission cannot subscribe")
+            self.assertEqual(denied.exception.code, "CAPABILITY_NOT_DECLARED")
+            for value in (1, "false", None):
+                with self.assertRaises(AppError) as invalid:
+                    await host.robot.system.set_power_saving(value)
+                self.assertEqual(invalid.exception.code, "BAD_REQUEST")
+            self.assertIsNone(host.device.power_saving_request)
+            await recipe.request_power_change(host.robot, True)
+            self.assertIs(host.device.power_saving_request, True)
+
+        async with MockVppHost(capabilities=read | control, enforce_capabilities=True) as host:
+            async with host.robot.system.watch_power_saving() as states:
+                for enabled in (True, False):
+                    self.assertIsNone(await host.robot.system.set_power_saving(enabled))
+                    self.assertIs(host.device.power_saving_request, enabled)
+                    # Acceptance alone must not change the next heartbeat.
+                    self.assertIs(await asyncio.wait_for(anext(states), 2), not enabled)
+                    host.device.set_power_saving(enabled)
+                    self.assertIs(await asyncio.wait_for(anext(states), 1), enabled)
+                    snapshot = await host.robot.data.get(cap, CallContext.new())
+                    self.assertIs(snapshot.value.in_power_saving, enabled)
 
     async def test_device_data_events_queries_and_binary_streams(self):
         async with MockVppHost() as host:

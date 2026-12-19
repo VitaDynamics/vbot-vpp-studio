@@ -576,6 +576,32 @@
       "guide_section": "3.11"
     },
     {
+      "id": "system.power_state.v1",
+      "kind": "state",
+      "requires": [
+        "device.data.v1"
+      ],
+      "sdk_entry": "robot.system.watch_power_saving()",
+      "rate_bytes_per_sec": 65536,
+      "burst_bytes": 262144,
+      "max_hz": 1,
+      "supports_max_hz_downsample": false,
+      "operations": [
+        "get",
+        "subscribe"
+      ],
+      "recipe": "recipes/11-timezone-and-power/recipe.py",
+      "guide_section": "3.18"
+    },
+    {
+      "id": "system.power_control.v1",
+      "kind": "control",
+      "requires": [],
+      "sdk_entry": "robot.system.set_power_saving(enabled)",
+      "recipe": "recipes/11-timezone-and-power/recipe.py",
+      "guide_section": "3.18"
+    },
+    {
       "id": "system.firmware_version.motor.v1",
       "kind": "query",
       "requires": [
