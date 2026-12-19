@@ -29,7 +29,7 @@ def data(id, kind, rate=64 * KiB, burst=256 * KiB):
 
 
 RULES = (
-    Rule("robot.teleop.v1", "control"),
+    Rule("robot.teleop.v1", "control"), Rule("system.power_control.v1", "control"),
     Rule("video.file.v1", "control"),
     Rule("display.image.v1", "control"),
     Rule("display.image.animated.v1", "control", "display.image.v1"),
@@ -59,6 +59,7 @@ RULES = (
     *(data(f"camera.{side}.video.h265{suffix}.v1", "continuous_media", rate, 8 * MiB)
       for side in ("left", "right")
       for suffix, rate in (("", 3 * MiB), (".half", MiB), (".quarter", 512 * KiB))),
+    Rule("system.power_state.v1", "state", "device.data.v1", 64 * KiB, 256 * KiB),
     data("system.firmware_version.motor.v1", "query"),
     data("camera.jpeg.v1", "bounded_result", 4 * MiB, 4 * MiB + 49152 + 60),
     data("speech.events.v1", "event"), data("audio.microphone.v1", "continuous_media", 512 * KiB, MiB),

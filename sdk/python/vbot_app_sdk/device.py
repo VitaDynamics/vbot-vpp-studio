@@ -356,7 +356,33 @@ class MotorFirmware:
 
 class System:
     def __init__(self, robot):
+        self._robot = robot
         self.motor_firmware = MotorFirmware(robot)
+
+    @staticmethod
+    def _power_saving(sample) -> bool:
+        value = sample.value
+        if not isinstance(value, dict) or type(value.get("in_power_saving")) is not bool:
+            raise AppError("DATA_PROTOCOL", "invalid power saving state")
+        return value["in_power_saving"]
+
+    def watch_power_saving(self) -> TypedSession[bool]:
+        """Receive each valid state, including repeated heartbeats and changes."""
+        return TypedSession(self._robot.data.subscribe(
+            "system.power_state.v1", CallContext.new()), self._power_saving)
+
+    async def set_power_saving(self, enabled: bool) -> None:
+        """Request entry or exit once. Acceptance does not confirm completion."""
+        if type(enabled) is not bool:
+            raise AppError("BAD_REQUEST", "enabled must be a boolean")
+        try:
+            await self._robot.call("system.set_power_saving", {"enabled": enabled},
+                                   CallContext.new(), timeout=3)
+        except AppError as error:
+            # A lost reply may follow an accepted switch.
+            if error.code == "BROKER_UNAVAILABLE":
+                error.retryable = False
+            raise
 
 
 @dataclass(frozen=True)

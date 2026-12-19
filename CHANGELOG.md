@@ -2,6 +2,11 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Device apps use device local time on supported hosts. Check daily totals and remove duplicate manual offsets when upgrading.
+- Added `system.power_state.v1` for snapshots through `robot.data.get` and periodic updates through `robot.system.watch_power_saving()`. `robot.system.set_power_saving(enabled)` has separate permission. See the simulator and [examples](recipes/11-timezone-and-power/README.md).
+
 ## 1.0.0 (2026-12-07)
 
 - Initial public release of **VBOT VPP Studio** for **VPP 1.0.0** (`vbot_app_sdk 1.0.0`, `runtime_profile: "python310-s100-v1"` / `"agent-content-v1"`; see [Compatibility Matrix](docs/compatibility.md) for supported robot system software versions).

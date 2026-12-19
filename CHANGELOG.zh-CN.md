@@ -2,6 +2,11 @@
 
 [English](CHANGELOG.md) | 中文
 
+## 未发布
+
+- 在支持该功能的平台上，Device 应用默认使用设备本地时间。升级时请检查按日统计，移除重复添加的时差。
+- 新增 `system.power_state.v1`，通过 `robot.data.get` 读取快照，通过 `robot.system.watch_power_saving()` 订阅低功耗状态。`robot.system.set_power_saving(enabled)` 单独声明控制权限，配套更新模拟器和[示例](recipes/11-timezone-and-power/README.zh-CN.md)。
+
 ## 1.0.0 (2026-12-07)
 
 - **VBOT VPP Studio** 首次公开发布，适配 **VPP 1.0.0**（`vbot_app_sdk 1.0.0`，`runtime_profile: "python310-s100-v1"` / `"agent-content-v1"`，支持的机器人系统软件版本详见[版本兼容矩阵](docs/compatibility.zh-CN.md)）。

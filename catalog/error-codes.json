@@ -40,6 +40,11 @@
       "FOREIGN_SESSION",
       "OPERATION_EXPIRED"
     ],
+    "power_control": [
+      "POWER_CONTROL_REJECTED",
+      "POWER_CONTROL_FAILED",
+      "POWER_CONTROL_TIMEOUT"
+    ],
     "usb_and_files": [
       "SOURCE_GONE",
       "SOURCE_CHANGED",
