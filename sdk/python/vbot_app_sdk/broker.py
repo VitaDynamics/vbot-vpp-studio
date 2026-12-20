@@ -7,6 +7,7 @@ import json
 import struct
 from dataclasses import dataclass
 
+from . import _transport
 from .runtime import AppError, CallContext, Runtime
 from .effects import Actions, Expression, EarLight, Motion
 
@@ -80,7 +81,7 @@ class Robot:
             video_control = method.startswith("video.file.") and method != "video.file.play"
             if video_control or method in ("teleop.release", "teleop.state", "task.cancel", "operation.cancel", "operation.status", "audio.state") or (method.startswith("screen.") and method not in ("screen.show_image", "screen.show_slideshow", "screen.stage_playlist")) or (method.startswith("audio.file.") and method not in ("audio.file.play", "audio.file.continue")):
                 endpoint = self.runtime.broker_socket.with_name("broker-urgent.sock")
-            reader, writer = await asyncio.open_unix_connection(str(endpoint), limit=65537)
+            reader, writer = await _transport.connect(self.runtime, endpoint, limit=65537)
             try:
                 value = {"broker_api_version": 2, "run_id": self.runtime.run_id,
                          "invocation_id": ctx.invocation_id, "method": method, "params": params}
@@ -166,8 +167,8 @@ class AudioSession:
             return
         if self._closed:
             raise AppError("AUDIO_SEQUENCE", "PCM connection is closed")
-        self._reader, self._writer = await asyncio.open_unix_connection(
-            str(self.robot.runtime.broker_socket.with_name("pcm.sock")), limit=65537)
+        self._reader, self._writer = await _transport.connect(
+            self.robot.runtime, self.robot.runtime.broker_socket.with_name("pcm.sock"), limit=65537)
         request = {"broker_api_version": 2, "run_id": self.robot.runtime.run_id,
                    "invocation_id": self.ctx.invocation_id, "method": "audio.attach",
                    "params": {"session_id": self.session_id}}

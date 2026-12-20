@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>VPP Studio · 应用工作区</title>
+    <style>
+      :root {
+        --ink: #191c20;
+        --muted: #646b72;
+        --rule: #dee2e5;
+        --accent: #ee5121;
+        --mono: Consolas, 'Liberation Mono', monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100dvh;
+        margin: 0;
+        color: var(--ink);
+        font:
+          14px/1.5 'Segoe UI',
+          'PingFang SC',
+          'Microsoft YaHei',
+          system-ui,
+          sans-serif;
+      }
+      header,
+      nav,
+      .brand,
+      .row,
+      .tools,
+      article,
+      .status,
+      .name {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header {
+        border-bottom: 1px solid var(--rule);
+        padding: 12px clamp(16px, 1.55vw, 28px);
+        height: 60px;
+      }
+      .brand {
+        font-size: 19px;
+        letter-spacing: -0.65px;
+        font-weight: 700;
+        gap: 9px;
+      }
+      .crumb {
+        border-left: 1px solid #cbd0d3;
+        padding-left: 18px;
+        margin-left: 6px;
+        font-weight: 550;
+      }
+      nav {
+        margin-left: auto;
+      }
+      button,
+      .action,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #d5d9dc;
+        background: white;
+        border-radius: 5px;
+        padding: 7px 13px;
+      }
+      button,
+      .action {
+        font-size: 13px;
+        cursor: pointer;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      button:hover,
+      .action:hover {
+        background: #f4f5f6;
+        border-color: #a4abb1;
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: wait;
+      }
+      :focus-visible {
+        outline: 2px solid #c74519;
+        outline-offset: 2px;
+      }
+      .primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: white;
+      }
+      .primary:hover {
+        background: #35393d;
+      }
+      .stop,
+      [data-state='error'] {
+        color: #b33123;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        width: min(1180px, 92%);
+        margin: clamp(34px, 6vh, 72px) auto 0;
+      }
+      #search {
+        margin: 0;
+        width: 218px;
+        font-size: 13px;
+        padding: 7px 12px;
+      }
+      #projects {
+        flex: 1;
+      }
+      #noResults {
+        padding: 24px 16px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 27px;
+        letter-spacing: -0.7px;
+      }
+      #count {
+        font: 17px var(--mono);
+        margin-left: 6px;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      h3 {
+        font-size: 15px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .row h1,
+      .row h2 {
+        margin-right: auto;
+      }
+      #create {
+        font-size: 14px;
+        padding: 8px 16px;
+      }
+      .row {
+        margin-bottom: 25px;
+      }
+      #projects {
+        border-top: 1px solid #abb2b8;
+      }
+      article,
+      .table-head {
+        display: grid;
+        grid-template-columns: minmax(170px, 1fr) 145px 86px minmax(450px, 1.65fr);
+        padding: 18px 15px;
+        gap: 14px;
+        align-items: center;
+        border-bottom: 1px solid var(--rule);
+      }
+      .table-head {
+        font-size: 12px;
+        color: var(--muted);
+        padding-block: 10px;
+        background: #f6f7f8;
+      }
+      .table-head :last-child {
+        text-align: right;
+        padding-right: 8px;
+      }
+      article:hover {
+        background: #fafbfb;
+      }
+      .name {
+        min-width: 0;
+        gap: 10px;
+        padding: 0;
+        border: none;
+        background: transparent;
+        text-align: left;
+        white-space: normal;
+        justify-content: start;
+      }
+      .name:hover {
+        background: transparent;
+      }
+      .name:before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border: solid var(--muted);
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+        flex: none;
+        margin: 0 3px;
+      }
+      .name[aria-expanded='true']:before {
+        transform: rotate(45deg);
+      }
+      .name b {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .name span {
+        min-width: 0;
+      }
+      .name small {
+        font: 12px var(--mono);
+        overflow-wrap: anywhere;
+      }
+      .mark {
+        color: #555e64;
+        flex: none;
+        width: 34px;
+        height: 34px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        background: white;
+      }
+      .mark svg {
+        width: 20px;
+        height: 20px;
+      }
+      .kind {
+        font: 13px var(--mono);
+      }
+      .status {
+        font-size: 13px;
+        color: var(--muted);
+        gap: 7px;
+      }
+      .status:before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #a7afb6;
+      }
+      .live {
+        color: #0b724b;
+      }
+      .live:before {
+        background: #15965f;
+      }
+      .tools {
+        justify-content: flex-end;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .tools button,
+      .tools a {
+        padding: 6px 10px;
+      }
+      .tools button:not(.primary) {
+        background: transparent;
+        border-color: transparent;
+      }
+      .tools button:not(.primary):hover {
+        border-color: var(--rule);
+        background: white;
+      }
+
+      .empty {
+        padding: 36px 0 10px;
+        max-width: 1000px;
+        margin: auto;
+      }
+      .compose {
+        display: grid;
+        grid-template-columns: 1.6fr minmax(240px, 1fr);
+        gap: clamp(24px, 4vw, 64px);
+        margin-top: 24px;
+      }
+      .compose h3,
+      .compose legend,
+      .app-id {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .app-id input {
+        font: 14px var(--mono);
+        padding: 12px;
+        margin: 8px 0 22px;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      legend {
+        margin-bottom: 9px;
+        padding: 0;
+      }
+      legend small {
+        font-weight: 400;
+        font-size: 13px;
+        margin-left: 9px;
+      }
+      .compose label:has(input[type='checkbox']) {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: pointer;
+      }
+      input[type='checkbox'] {
+        width: 17px;
+        height: 17px;
+        flex: none;
+        margin: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .choice {
+        padding: 15px 16px;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        margin-bottom: 10px;
+      }
+      .choice:hover {
+        border-color: #a4abb1;
+      }
+      .choice:has(:checked) {
+        background: #fffbf8;
+        border-color: #e97d5a;
+      }
+      .choice b {
+        font-size: 16px;
+        font-weight: 600;
+        margin-right: 10px;
+      }
+      .choice small {
+        display: block;
+        font-size: 13px;
+        margin-top: 3px;
+      }
+      .options {
+        font-size: 13px;
+        display: grid;
+        gap: 12px;
+        margin: 20px 0 0 3px;
+      }
+      .preview {
+        background: #f6f7f8;
+        border-radius: 5px;
+        padding: 22px;
+        min-width: 0;
+      }
+      .preview h3 {
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--rule);
+      }
+      #files {
+        font: 13px/2 var(--mono);
+        padding: 0;
+        background: none;
+        margin: 14px 0;
+        overflow-wrap: anywhere;
+      }
+      #result {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 15px;
+      }
+      #form .tools {
+        margin: 26px 0 0;
+      }
+      #form .primary {
+        padding: 9px 22px;
+        font-size: 14px;
+      }
+      .empty #cancel {
+        display: none;
+      }
+      #form h2 {
+        font-size: 20px;
+      }
+      @media (max-width: 760px) {
+        .compose {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 22px;
+        }
+        .empty {
+          padding-top: 20px;
+        }
+        .preview {
+          padding: 15px;
+        }
+        .choice {
+          padding: 12px;
+        }
+        dialog {
+          padding: 16px;
+        }
+      }
+      small,
+      .hint,
+      footer {
+        color: var(--muted);
+      }
+      .hint {
+        font-size: 13px;
+        margin: 7px 0 20px;
+      }
+      details {
+        margin: 28px 0 18px;
+        background: #f7f8f9;
+        border-block: 1px solid var(--rule);
+      }
+      summary {
+        cursor: pointer;
+        padding: 13px 16px;
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font: 13px/1.6 var(--mono);
+        max-height: 330px;
+        overflow: auto;
+        background: white;
+        padding: 16px;
+      }
+      [data-state='ok'] {
+        color: #187451;
+      }
+      dialog {
+        width: min(850px, 94%);
+        padding: 26px;
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        color: inherit;
+      }
+      dialog::backdrop {
+        background: #131a2044;
+      }
+      input,
+      select {
+        width: 100%;
+        margin: 7px 0 18px;
+        padding: 10px;
+      }
+      footer {
+        font-size: 12px;
+        margin-top: 26px;
+        padding: 16px 0 22px;
+        border-top: 1px solid var(--rule);
+      }
+      #tasks {
+        margin: 26px 0 0;
+      }
+      #tasks h2 {
+        font-size: 15px;
+        margin-bottom: 12px;
+      }
+      #tasks p {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 14px;
+      }
+      #tasks ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 168px;
+        overflow: auto;
+      }
+      #tasks li {
+        display: grid;
+        grid-template-columns: 78px minmax(115px, 1fr) 60px minmax(140px, 3fr) auto;
+        align-items: center;
+        gap: 14px;
+        border-block-start: 1px solid #ebedef;
+        padding: 8px 12px;
+        min-height: 42px;
+        font-size: 13px;
+      }
+      #history button {
+        border: 0;
+        font-size: 12px;
+        color: #515b65;
+        padding: 3px 6px;
+        background: transparent;
+      }
+      #history button:hover {
+        text-decoration: underline;
+      }
+      #tasks time {
+        font: 12px var(--mono);
+        color: var(--muted);
+      }
+      #tasks li b {
+        font-weight: 550;
+        overflow-wrap: anywhere;
+      }
+      #tasks li .message {
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      #tasks details {
+        margin: 0;
+      }
+      #tasks summary {
+        font-size: 12px;
+        color: var(--muted);
+        padding: 9px 12px;
+      }
+      #tasks [role='status'] {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      #tasks .task-head {
+        display: flex;
+        align-items: baseline;
+        gap: 18px;
+        justify-content: space-between;
+      }
+      #tasks [data-state='busy'] {
+        color: #aa4519;
+      }
+
+      article:has(#inspector) {
+        background: #fafbfb;
+      }
+      #inspector {
+        grid-column: 1 / -1;
+        min-width: 0;
+        font-size: 13px;
+      }
+      #inspector .line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+        border-top: 1px solid var(--rule);
+        padding: 12px 0 0;
+      }
+      #inspector .line + .line,
+      #inspector pre + .line {
+        margin-top: 12px;
+      }
+      #inspector .line .info {
+        margin-right: auto;
+        overflow-wrap: anywhere;
+        color: var(--muted);
+        font: 12px var(--mono);
+      }
+      #inspector .line b {
+        overflow-wrap: anywhere;
+      }
+      #inspector button {
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+      #inspector pre {
+        border: 1px solid var(--rule);
+        border-radius: 4px;
+        max-height: 180px;
+        margin-top: 10px;
+        padding: 10px 13px;
+        font-size: 12px;
+        tab-size: 4;
+      }
+      #inspector pre[data-empty='true'] {
+        color: var(--muted);
+      }
+      #inspector .log {
+        background: #202429;
+        color: #f1f2f4;
+        border-color: #202429;
+        scrollbar-width: thin;
+      }
+      #inspector .line .failure {
+        color: #b33123;
+      }
+      #inspector .line .success {
+        color: #15734a;
+      }
+      #inspector button.quiet {
+        background: transparent;
+        border-color: transparent;
+      }
+      #inspector button.quiet:hover {
+        text-decoration: underline;
+      }
+      @media (max-width: 1060px) {
+        article,
+        .table-head {
+          grid-template-columns: minmax(0, 1fr) 140px 88px;
+        }
+        article .tools {
+          grid-column: 1/-1;
+          justify-content: flex-start;
+          margin-left: 38px;
+        }
+        .table-head :last-child {
+          display: none;
+        }
+      }
+      @media (max-width: 680px) {
+        header {
+          height: auto;
+          flex-wrap: wrap;
+        }
+        nav {
+          margin: 0;
+          gap: 5px;
+        }
+        .row {
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-bottom: 16px;
+        }
+        h1 {
+          font-size: 23px;
+          width: 100%;
+        }
+        main {
+          margin-block: 28px;
+        }
+        button,
+        .action,
+        #create {
+          font-size: 13px;
+          padding: 7px 9px;
+        }
+        #create {
+          margin-left: auto;
+        }
+        article {
+          grid-template-columns: 1fr auto;
+          padding-inline: 0;
+        }
+        article .tools {
+          margin: 0;
+        }
+        .table-head {
+          display: none;
+        }
+        .kind {
+          grid-row: 2;
+          grid-column: 1/-1;
+          margin: -6px 0 0 66px;
+        }
+        .status {
+          grid-column: 2;
+          grid-row: 1;
+        }
+        #search {
+          order: 1;
+          width: 100%;
+        }
+        #tasks li {
+          grid-template-columns: 60px 1fr auto auto;
+          gap: 6px;
+          font-size: 12px;
+          padding-inline: 0;
+        }
+        #tasks li .message {
+          grid-row: 2;
+          grid-column: 2/-1;
+        }
+        .task-head {
+          flex-wrap: wrap;
+        }
+        #tasks h2 {
+          margin: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="29" height="24" viewBox="0 0 29 24" aria-hidden="true">
+          <path fill="#fa5524" d="M0 2h7l7 14-3.5 7zM10 2h7l2 4-3.5 7z" />
+          <path fill="currentColor" d="M22 2h7L18 23h-7z" /></svg
+        >VPP Studio
+      </div>
+      <span class="crumb">本地工作区</span>
+      <nav>
+        <button id="diagnose">环境诊断</button><button id="dist">打开产物目录</button
+        ><a class="action" href="/guide" target="_blank" rel="noopener">开发指南 ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="row">
+        <h1>应用工程 <small id="count"></small></h1>
+        <input id="search" type="search" placeholder="查找工程名称或 ID" aria-label="查找工程" hidden />
+        <button id="apps">打开工程目录</button><button id="refresh">刷新列表</button
+        ><button class="primary" id="create" hidden>＋ 创建应用</button>
+      </div>
+      <section id="projects"></section>
+      <section id="tasks" hidden>
+        <div class="task-head">
+          <h2>操作记录</h2>
+          <span id="status" role="status"></span>
+        </div>
+        <ol id="history"></ol>
+        <details id="report" hidden>
+          <summary>详细输出</summary>
+          <pre id="output"></pre>
+        </details>
+      </section>
+      <footer>工程保存在 apps，安装包保存在 dist。仿真和测试会在本机执行代码，请仅打开可信工程。</footer>
+    </main>
+    <dialog id="new">
+      <form id="form">
+        <h2>创建应用</h2>
+        <div class="compose">
+          <div>
+            <label class="app-id"
+              >应用 ID<input
+                name="id"
+                autofocus
+                required
+                maxlength="48"
+                pattern="[a-z][a-z0-9_\-]{0,47}"
+                placeholder="photo-album"
+                autocomplete="off"
+                title="小写字母开头，可包含数字、短横线或下划线"
+            /></label>
+
+            <fieldset>
+              <legend>应用组件<small>可单选或同时选择</small></legend>
+              <label class="choice"
+                ><input type="checkbox" id="agent" name="components" value="agent" checked />
+                <span><b>Agent</b>对话技能<small>用自然语言描述大头听到指令后该如何回应。</small></span></label
+              >
+              <label class="choice"
+                ><input type="checkbox" id="device" name="components" value="device" checked />
+                <span
+                  ><b>Device</b>设备程序<small>在大头上运行 Python，读取传感器或控制硬件。</small></span
+                ></label
+              >
+            </fieldset>
+            <div class="options">
+              <label id="linkOption"
+                ><input type="checkbox" id="linkTool" checked />允许 Agent 调用设备程序</label
+              >
+              <label id="pageOption"><input type="checkbox" id="lanPage" />附带局域网状态页</label>
+            </div>
+          </div>
+          <aside class="preview">
+            <h3>工程预览</h3>
+            <pre id="files"></pre>
+            <p id="result" aria-live="polite"></p>
+          </aside>
+        </div>
+        <div class="tools">
+          <button type="button" id="cancel">取消</button><button class="primary">创建工程</button>
+        </div>
+      </form>
+    </dialog>
+    <script nonce="__SESSION__">
+      const el = (id) => document.getElementById(id);
+      const labels = {
+        doctor: '环境诊断',
+        check: '静态检查',
+        build: '打包校验',
+        start: '启动仿真',
+        restart: '重启仿真',
+        test: '运行测试',
+        reveal: '定位安装包',
+        stop: '停止仿真',
+        create: '创建应用',
+        folder: '打开目录',
+        apps: '打开工程目录',
+        dist: '打开产物目录',
+        list: '刷新列表',
+      };
+      async function request(action, data = {}) {
+        const response = await fetch('/api', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-VPP-Session': '__SESSION__' },
+          body: JSON.stringify({ action, ...data }),
+        });
+        if (response.status === 403) throw Error('会话已过期，请刷新页面');
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error);
+        return result;
+      }
+      function element(tag, parent, text, cls = '') {
+        const e = document.createElement(tag);
+        e.textContent = text;
+        e.className = cls;
+        parent.append(e);
+        return e;
+      }
+      const form = el('form');
+      function updatePreview() {
+        const id = form.elements.id.value || 'photo-album';
+        const agent = el('agent').checked,
+          device = el('device').checked;
+        el('linkOption').hidden = !(agent && device);
+        el('pageOption').hidden = !device;
+        const linked = agent && device && el('linkTool').checked;
+        const page = device && el('lanPage').checked;
+        el('agent').setCustomValidity(agent || device ? '' : '请至少选择一个组件');
+        const files = ['manifest.json'];
+        if (agent) files.push('agent/skills/' + id.replaceAll('_', '-') + '/SKILL.md');
+        if (linked) files.push('contracts/mcp-tools.json');
+        if (device) files.push('device/main.py', 'device/requirements.lock');
+        if (linked && page) files.push('device/agent_tools.py', 'device/status_page.py');
+        el('files').textContent =
+          !agent && !device
+            ? ''
+            : 'apps/' +
+              id +
+              '/\n' +
+              files.map((f, i) => (i === files.length - 1 ? '└─ ' : '├─ ') + f).join('\n');
+        el('result').textContent = !device
+          ? agent
+            ? '编辑 SKILL.md 后可直接打包。'
+            : '请至少选择一个组件。'
+          : (linked ? '已包含只读工具，Agent 可通过它查询应用版本。' : '可在调试台仿真设备程序。') +
+            (page ? '安装后可在局域网内查看电量。' : '');
+        return {
+          id: form.elements.id.value,
+          components: new FormData(form).getAll('components'),
+          agent_tool: linked,
+          lan_page: page,
+        };
+      }
+      form.oninput = updatePreview;
+      const symbols = {
+        agent: 'M3 4h18v13H9l-5 4v-4H3z M7 9h10m-10 4h6',
+        device: 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+        'agent+device': 'M3 3h18v18H3zM10 8l-4 4 4 4m4-8 4 4-4 4',
+      };
+      function mark(parent, kind) {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS(svg.namespaceURI, 'path');
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', 1.6);
+        path.setAttribute('d', symbols[kind] || 'M12 3l10 18H2z M12 10v5m0 2v1');
+        svg.append(path);
+        element('span', parent, '', 'mark').append(svg);
+      }
+      let expanded,
+        busy = false,
+        loadingLogs = false;
+      const testResults = new Map();
+      function copyButton(parent, label, getValue) {
+        const button = element('button', parent, label, 'quiet');
+        button.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(getValue());
+            button.textContent = '已复制';
+          } catch {
+            button.textContent = '复制失败';
+          }
+          setTimeout(() => {
+            button.textContent = label;
+          }, 1700);
+        };
+      }
+      function inspect(card, item) {
+        const panel = element('section', card, '');
+        panel.id = 'inspector';
+        panel.setAttribute('aria-label', item.id + ' 工程详情');
+        const line = () => element('div', panel, '', 'line');
+        const command = (parent, key) => {
+          element('button', parent, labels[key]).onclick = () => run(key, { id: item.id });
+        };
+        const header = line();
+        element('b', header, '工程目录');
+        element('span', header, 'apps/' + item.id, 'info');
+        if (item.has_tests) command(header, 'test');
+        if (item.debug) command(header, 'restart');
+        if (item.build) {
+          const build = item.build;
+          const row = line();
+          element('b', row, '上次打包');
+          const filename = build.output.split(/[\\/]/).pop();
+          const size =
+            build.bytes >= 1048576
+              ? (build.bytes / 1048576).toFixed(2) + ' MiB'
+              : (build.bytes / 1024).toFixed(1) + ' KiB';
+          element('span', row, filename + ' · ' + size, 'info');
+          copyButton(row, '复制路径', () => build.output);
+          copyButton(row, '复制 SHA-256', () => build.sha256);
+          command(row, 'reveal');
+        }
+        const tested = testResults.get(item.id);
+        if (tested && item.has_tests) {
+          const row = line();
+          element('b', row, tested.label, tested.cls);
+          element('span', row, tested.time, 'info');
+          copyButton(row, '复制结果', () => tested.output);
+          element('pre', panel, tested.output);
+        }
+        if (!item.debug && !item.last_status) return;
+        const logs = line();
+        element('b', logs, '仿真日志');
+        const runId = element('span', logs, '', 'info');
+        const output = element('pre', panel, '正在读取…', 'log');
+        output.setAttribute('aria-label', '仿真进程输出');
+        copyButton(logs, '复制日志', () => output.textContent);
+        const button = element('button', logs, '');
+        button.textContent = '暂停滚动';
+        let paused = false;
+        button.onclick = () => {
+          paused = !paused;
+          button.textContent = paused ? '继续滚动' : '暂停滚动';
+          if (!paused) output.scrollTop = output.scrollHeight;
+        };
+        panel.refresh = async () => {
+          if (document.hidden || card.hidden || loadingLogs || !panel.isConnected) return;
+          loadingLogs = true;
+          try {
+            const info = await request('logs', { id: item.id });
+            if (!panel.isConnected) return;
+            if (!busy && Boolean(item.debug) !== (info.status === '仿真中')) {
+              render(await request('list'));
+              return;
+            }
+            runId.textContent = [info.run_id?.slice(0, 8), info.status].filter(Boolean).join(' · ');
+            const text = info.lines.join('\n') || (item.debug ? '等待应用输出…' : '本次运行没有应用输出');
+            if (output.textContent !== text) {
+              output.textContent = text;
+              if (!paused) output.scrollTop = output.scrollHeight;
+            }
+          } catch (err) {
+            runId.textContent = '日志读取失败 · ' + err.message;
+          } finally {
+            loadingLogs = false;
+          }
+        };
+        panel.refresh();
+      }
+      setInterval(() => {
+        if (!busy) el('inspector')?.refresh?.();
+      }, 1300);
+      function search() {
+        const q = el('search').value.trim().toLowerCase();
+        const rows = Array.from(document.querySelectorAll('#projects article'));
+        for (const row of rows) row.hidden = !row.querySelector('.name').textContent.toLowerCase().includes(q);
+        if (el('noResults')) el('noResults').hidden = rows.some((row) => !row.hidden);
+      }
+      el('search').oninput = search;
+      function render(items) {
+        if (!items.some((item) => item.id === expanded)) expanded = null;
+        const root = el('projects');
+        root.replaceChildren();
+        el('count').textContent = items.length || '';
+        el('create').hidden = !items.length;
+        el('search').hidden = items.length < 2;
+        if (items.length < 2) el('search').value = '';
+        if (!items.length) {
+          const empty = element('div', root, '', 'empty');
+          empty.append(form);
+          updatePreview();
+        } else {
+          el('new').append(form);
+          const heading = element('div', root, '', 'table-head');
+          for (const label of ['工程名称', '组件', '状态', '操作']) element('span', heading, label);
+        }
+        for (const item of items) {
+          const card = element('article', root, '');
+          const name = element('button', card, '', 'name');
+          name.setAttribute('aria-expanded', expanded === item.id);
+          name.title = '展开或收起工程详情';
+          name.onclick = () => {
+            const open = expanded === item.id;
+            const prev = el('inspector');
+            if (prev) {
+              prev.closest('article').querySelector('.name').setAttribute('aria-expanded', 'false');
+              prev.remove();
+            }
+            expanded = open ? null : item.id;
+            if (!open) {
+              name.setAttribute('aria-expanded', 'true');
+              inspect(card, item);
+            }
+          };
+          mark(name, item.components.join('+'));
+          const meta = element('span', name, '');
+          element('b', meta, item.title);
+          element('small', meta, (item.title === item.id ? '' : item.id + ' · ') + 'v' + item.version);
+          const components = item.components.map((c) => (c === 'agent' ? 'Agent' : 'Device')).join(' + ');
+          element('span', card, components || '—', 'kind');
+          const idle = !components
+            ? '配置错误'
+            : item.can_simulate
+              ? '未启动'
+              : item.components.includes('device')
+                ? '需硬件'
+                : '仅对话';
+          element(
+            'span',
+            card,
+            item.debug ? '仿真中' : item.last_status || idle,
+            'status' + (item.debug ? ' live' : ''),
+          );
+          const tools = element('div', card, '', 'tools');
+          function action(key, cls = '') {
+            element('button', tools, labels[key], cls).onclick = () => run(key, { id: item.id });
+          }
+          function link(title, url) {
+            const a = element('a', tools, title + ' ↗', title === '调试台' ? 'action primary' : 'action');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+          }
+          action('folder');
+          action('check');
+          if (item.debug) {
+            if (item.web) link('应用预览', item.web);
+            link('调试台', item.debug);
+            action('stop', 'stop');
+          } else if (item.can_simulate) action('start', 'primary');
+          action('build');
+          if (expanded === item.id) inspect(card, item);
+        }
+        if (items.length) element('p', root, '没有匹配的工程').id = 'noResults';
+        search();
+      }
+      function record(action, data, result, failure) {
+        const row = document.createElement('li');
+        const sizes = result.package_stats;
+        let message = String(result.output || result.folder || '');
+        if (action === 'doctor')
+          message = 'Python ' + result.python + ' · ' + result.transport + ' · 打包和校验通过';
+        if (action === 'check' && sizes)
+          message = sizes.files + ' 个文件 · ' + (result.warnings || []).length + ' 条提示';
+        if (action === 'build')
+          message = (result.tests === 'passed' ? '测试通过' : '未提供 tests 目录') + ' · ' + message.split(/[\\/]/).pop();
+        if (action === 'start') message = '仿真已启动，可打开调试台';
+        if (action === 'restart') message = '已重新加载工程，调试台地址保持不变';
+        if (action === 'test') message = testResults.get(data.id).label;
+        if (action === 'stop') message = '仿真已停止';
+        if (action === 'create') message = 'apps/' + data.id;
+        const time = new Date().toTimeString().slice(0, 8);
+        const title = [data.id, labels[action]].filter(Boolean).join(' · ');
+        element('time', row, time);
+        element('b', row, title);
+        element('span', row, failure ? '失败' : '完成').dataset.state = failure ? 'error' : 'ok';
+        element('span', row, failure ? '请查看详情' : message, 'message');
+        const report = el('report');
+        const output = failure || JSON.stringify(result, null, 2);
+        const show = (open) => {
+          report.querySelector('summary').textContent = time + ' · ' + title + ' · 详细输出';
+          el('output').textContent = output;
+          report.hidden = !open;
+          report.open = open;
+        };
+        const inspect = element('button', row, '详情');
+        inspect.setAttribute('aria-label', title + '详情');
+        inspect.onclick = () => {
+          show(true);
+          report.scrollIntoView({ block: 'nearest' });
+        };
+        show(Boolean(failure || result.warnings?.length));
+        el('history').prepend(row);
+        el('history').scrollTop = 0;
+        if (el('history').children.length > 30) el('history').lastChild.remove();
+      }
+      async function run(action, data = {}) {
+        if (busy) return;
+        busy = true;
+        const focusProject = ['start', 'stop', 'restart', 'test', 'build'].includes(action);
+        function testReport(output, failed) {
+          const empty = /Ran 0 tests? in /.test(output);
+          testResults.set(data.id, {
+            output,
+            time: new Date().toTimeString().slice(0, 8),
+            label: failed ? '测试失败' : empty ? '未发现测试用例' : '测试完成',
+            cls: failed ? 'failure' : empty ? '' : 'success',
+          });
+        }
+        const status = el('status'),
+          report = el('report');
+        const buttons = document.querySelectorAll('button');
+        buttons.forEach((b) => (b.disabled = true));
+        if (action !== 'list') el('tasks').hidden = false;
+        status.dataset.state = 'busy';
+        status.textContent = labels[action] + '中…';
+        try {
+          const result = await request(action, data);
+          if (action === 'create') el('search').value = '';
+          if (focusProject) expanded = data.id;
+          if (action === 'test') testReport(result.report, false);
+          render(action === 'list' ? result : await request('list'));
+          status.dataset.state = 'ok';
+          status.textContent = '';
+          if (action !== 'list') {
+            record(action, data, result, false);
+            ((focusProject && el('inspector')) || el('tasks')).scrollIntoView({ block: 'nearest' });
+          }
+        } catch (error) {
+          if (action === 'test') testReport(error.message, true);
+          if (focusProject || action === 'reveal') {
+            expanded = data.id;
+            try {
+              render(await request('list'));
+            } catch {
+              /* Show the original failure below. */
+            }
+          }
+          record(action, data, {}, error.message || '操作失败');
+          el('tasks').hidden = false;
+          status.dataset.state = 'error';
+          status.textContent = labels[action] + '失败';
+          report.scrollIntoView({ block: 'nearest' });
+        } finally {
+          busy = false;
+          buttons.forEach((b) => (b.disabled = false));
+        }
+      }
+      el('create').onclick = () => {
+        form.reset();
+        updatePreview();
+        el('new').showModal();
+      };
+      el('cancel').onclick = () => el('new').close();
+      el('form').onsubmit = (e) => {
+        e.preventDefault();
+        if (el('new').open) el('new').close();
+        run('create', updatePreview());
+      };
+      for (const [id, key] of Object.entries({
+        refresh: 'list',
+        diagnose: 'doctor',
+        apps: 'apps',
+        dist: 'dist',
+      }))
+        el(id).onclick = () => run(key);
+      run('list');
+    </script>
+  </body>
+</html>

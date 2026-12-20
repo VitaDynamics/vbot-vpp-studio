@@ -3,16 +3,21 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import deque
 import json
 import os
 from pathlib import Path
 import signal
 import sys
+import tempfile
+import webbrowser
 from typing import Any
 
 from .gateway import SimHttpGateway
 from .host import MockVppHost
 from .scenario import run_scenario
+from .workspace import copy_project
+from .reporting import report_path, write_report
 
 
 class SimAppProcess:
@@ -30,12 +35,15 @@ class SimAppProcess:
         stream_tick_hz: float = 0.0,
         enable_ui: bool = False,
         ui_port: int = 0,
+        transport: str | None = None,
     ) -> None:
         self.app_dir = Path(app_dir).resolve()
+        self._workspace: tempfile.TemporaryDirectory | None = None
         self.usb_dir = Path(usb_dir).resolve() if usb_dir else None
         self.python_executable = python_executable or sys.executable
         self.host = MockVppHost(
             app_dir=self.app_dir,
+            transport=transport,
             enforce_capabilities=enforce_capabilities,
             network_effective=network_effective,
             stream_tick_hz=stream_tick_hz,
@@ -48,9 +56,22 @@ class SimAppProcess:
         self.process: asyncio.subprocess.Process | None = None
         self.stdout_lines: list[str] = []
         self.stderr_lines: list[str] = []
+        # Keep interleaved process output separate from the exported simulator audit.
+        self.console: deque[str] = deque(maxlen=120)
         self._drain_tasks: list[asyncio.Task] = []
 
     async def start(self, *, ready_timeout: float = 15.0) -> "SimAppProcess":
+        try:
+            return await self._start(ready_timeout)
+        except BaseException:
+            await self.stop()
+            raise
+
+    async def _start(self, ready_timeout: float) -> "SimAppProcess":
+        self._workspace = tempfile.TemporaryDirectory(prefix="vpp-run-")
+        work = Path(self._workspace.name) / self.app_dir.name
+        copy_project(self.app_dir, work)
+        self.host.app_dir = work
         await self.host.start()
         if self.usb_dir is not None:
             self.host.device.mount_usb(self.usb_dir)
@@ -60,68 +81,79 @@ class SimAppProcess:
         device_cfg = manifest.get("components", {}).get("device")
         if not device_cfg:
             raise RuntimeError("This manifest has no device component (pure Agent Skill package).")
-        entry = self.app_dir / device_cfg["entry"]
+        entry = work / device_cfg["entry"]
 
-        repo_root = Path(__file__).resolve().parents[2]
-        bootstrap_dir = Path(__file__).resolve().parent / "bootstrap"
-        sdk_dir = repo_root / "sdk" / "python"
+        launch = Path(__file__).resolve().parent / "bootstrap" / "launch.py"
         env = os.environ.copy()
-        py_parts = [str(bootstrap_dir), str(sdk_dir), str(entry.parent)]
-        if env.get("PYTHONPATH"):
-            py_parts.append(env["PYTHONPATH"])
-        env["PYTHONPATH"] = os.pathsep.join(py_parts)
         env["VBOT_SIM_RUNTIME_CONFIG"] = str(cfg_path)
         env["VBOT_APP_RUNTIME_CONFIG"] = str(cfg_path)
         env["PYTHONUNBUFFERED"] = "1"
 
+        # Bind each route before launch. runtime.ready() alone does not make it routable.
+        assert self.host.runtime is not None
+        if self.host.runtime.services:
+            self.gateway = await SimHttpGateway(port=self._gateway_port).start()
+            for name, svc in self.host.runtime.services.items():
+                self.host.http_routes[name] = self.gateway.register_route(
+                    self.host.runtime.app_id, name, svc.listen_host, svc.listen_port,
+                )
+
         self.process = await asyncio.create_subprocess_exec(
             self.python_executable,
-            str(entry),
-            cwd=str(self.app_dir),
+            "-X", "utf8", "-u", str(launch), str(entry),
+            cwd=str(work),
             env=env,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
         self._drain_tasks = [
+            asyncio.create_task(self._observe_exit()),
             asyncio.create_task(self._drain(self.process.stdout, self.stdout_lines)),
             asyncio.create_task(self._drain(self.process.stderr, self.stderr_lines)),
         ]
         await self._wait_ready(timeout=ready_timeout)
 
-        # Start simulated :9080 reverse-proxy gateway for declared LAN HTTP services
-        assert self.host.runtime is not None
-        if self.host.runtime.services:
-            self.gateway = await SimHttpGateway(port=self._gateway_port).start()
-            for name, svc in self.host.runtime.services.items():
-                route = self.gateway.register_route(
-                    self.host.runtime.app_id,
-                    name,
-                    svc.listen_host,
-                    svc.listen_port,
-                    state="pending",
-                )
-                await self.gateway.probe_route(route.base_path)
+        self.host.audit.record_event("runtime", f"{self.host.app_id} · {self.host.app_version}")
+        self.console.append(f"studio  {device_cfg['entry']} · 已启动")
+        if self.gateway:
+            for route in self.host.http_routes.values():
+                if not await self.gateway.probe_route(route.base_path):
+                    raise RuntimeError(f"SERVICE_NOT_READY: GET / probe failed for {route.service_name}")
+                self.host.audit.record_event("http", f"{route.base_path}/  →  {route.service_state}")
+                self.console.append(f"studio  {route.base_path}/ · {route.service_state}")
 
         # Optional offline browser visual debugger
         if self._enable_ui:
             from simulator.web_preview import WebPreviewServer
-            gw_urls = {
-                name: self.gateway_url(name)
-                for name in self.host.runtime.services
-            } if self.gateway else {}
             self.ui_server = await WebPreviewServer(
-                self.host, port=self._ui_port, gateway_urls=gw_urls
+                self.host, port=self._ui_port, gateway_urls=self.gateway_urls()
             ).start()
         return self
+
+    async def _observe_exit(self) -> None:
+        assert self.process is not None
+        code = await self.process.wait()
+        for route in self.host.http_routes.values():
+            route.state = "stopped"
+        self.host.audit.record_event("runtime", f"Process exited ({code})", exit_code=code)
 
     async def _drain(self, stream: asyncio.StreamReader | None, bucket: list[str]) -> None:
         if stream is None:
             return
         while True:
-            line = await stream.readline()
+            try:
+                line = await stream.readline()
+            except ValueError:  # StreamReader discarded an overlong line. Keep draining the child.
+                self.console.append("… 单行输出过长，已截断")
+                continue
             if not line:
                 return
-            bucket.append(line.decode("utf-8", errors="replace").rstrip("\n"))
+            text = line.decode("utf-8", errors="replace").rstrip("\r\n")
+            bucket.append(text)
+            prefix = "stderr" if bucket is self.stderr_lines else "stdout"
+            self.console.append(f"{prefix}  " + (text if len(text) <= 1024 else text[:1024] + "…"))
+            if len(bucket) > 2000:
+                del bucket[:1000]
 
     async def _wait_ready(self, *, timeout: float) -> None:
         assert self.host.runtime is not None and self.process is not None
@@ -167,6 +199,11 @@ class SimAppProcess:
         svc = self.host.runtime.services[service_name]
         return f"http://{svc.listen_host}:{svc.listen_port}"
 
+    def gateway_urls(self) -> dict[str, str]:
+        if not self.gateway:
+            return {}
+        return {name: self.gateway_url(name) for name in self.host.runtime.services}
+
     def gateway_url(self, service_name: str | None = None) -> str:
         """Return the simulated :9080 reverse-proxy URL (/apps/<app_id>/<service>/)."""
         assert self.host.runtime is not None
@@ -176,56 +213,20 @@ class SimAppProcess:
             service_name = next(iter(self.host.runtime.services))
         return self.gateway.route_url(self.host.runtime.app_id, service_name)
 
-    async def call_mcp_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
-        """Call an internal MCP tool on the running app using its run credential."""
-        import httpx
+    async def check_mcp_contract(self) -> list[str]:
+        """Compare the original contract to the live inventory without invoking a tool."""
+        from .mcp_client import compare_tools, list_tools, session
 
-        assert self.host.runtime is not None
-        if not self.host.runtime.mcp_port:
-            raise RuntimeError("This app does not expose an internal MCP service.")
-        url = f"http://{self.host.runtime.mcp_host}:{self.host.runtime.mcp_port}{self.host.runtime.mcp_path}"
-        headers = {
-            "Authorization": f"Bearer {self.host.runtime.credential}",
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/event-stream",
-        }
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            init_resp = await client.post(
-                url,
-                headers=headers,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "method": "initialize",
-                    "params": {
-                        "protocolVersion": "2025-03-26",
-                        "capabilities": {},
-                        "clientInfo": {"name": "vpp-simulator", "version": "1.0.0"},
-                    },
-                },
-            )
-            init_resp.raise_for_status()
-            session_id = init_resp.headers.get("mcp-session-id")
-            if session_id:
-                headers["mcp-session-id"] = session_id
-            await client.post(
-                url,
-                headers=headers,
-                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
-            )
-            call_resp = await client.post(
-                url,
-                headers=headers,
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 2,
-                    "method": "tools/call",
-                    "params": {"name": tool_name, "arguments": arguments or {}},
-                },
-            )
-            call_resp.raise_for_status()
-            body = call_resp.json()
-            return body.get("result", body)
+        mcp = self.host.manifest["components"]["agent"]["internal_mcp"]
+        declared = json.loads((self.app_dir / mcp["contract"]).read_text(encoding="utf-8"))
+        async with session(self.host.runtime) as request:
+            return compare_tools(declared["tools"], await list_tools(request))
+
+    async def call_mcp_tool(self, tool_name: str, arguments: dict[str, Any] | None = None) -> dict[str, Any]:
+        from .mcp_client import session
+
+        async with session(self.host.runtime) as request:
+            return await request("tools/call", {"name": tool_name, "arguments": arguments or {}})
 
     async def stop(self) -> None:
         if self.ui_server is not None:
@@ -235,7 +236,10 @@ class SimAppProcess:
             await self.gateway.stop()
             self.gateway = None
         if self.process is not None and self.process.returncode is None:
-            self.process.terminate()
+            try:
+                self.process.terminate()
+            except ProcessLookupError:
+                pass
             try:
                 await asyncio.wait_for(self.process.wait(), timeout=5.0)
             except asyncio.TimeoutError:
@@ -245,7 +249,13 @@ class SimAppProcess:
             task.cancel()
         if self._drain_tasks:
             await asyncio.gather(*self._drain_tasks, return_exceptions=True)
-        await self.host.stop()
+        try:
+            await self.host.stop()
+        finally:
+            self.host.app_dir = self.app_dir
+            if self._workspace is not None:
+                self._workspace.cleanup()
+                self._workspace = None
 
     async def __aenter__(self) -> "SimAppProcess":
         return await self.start()
@@ -254,7 +264,8 @@ class SimAppProcess:
         await self.stop()
 
 
-async def _run_cli(args: argparse.Namespace) -> int:
+async def run_cli(args: argparse.Namespace) -> dict | None:
+    args.report = report_path(args.report, args.app_dir, args.scenario)
     stop_event = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -291,35 +302,39 @@ async def _run_cli(args: argparse.Namespace) -> int:
             "visual_debugger_url": sim.ui_server.url if sim.ui_server else None,
             "mcp_endpoint": f"http://{rt.mcp_host}:{rt.mcp_port}{rt.mcp_path}" if rt.mcp_port else None,
         }
+        if args.open_browser and sim.ui_server:
+            webbrowser.open(sim.ui_server.url)
         if args.scenario:
             summary["scenario_steps"] = len(await run_scenario(sim.host, args.scenario))
 
+        if not args.call and args.arguments != "{}":
+            raise ValueError("--arguments requires --call")
         if args.call:
             tool_name = args.call
             tool_args = json.loads(args.arguments) if args.arguments else {}
-            summary["tool_call"] = {
-                "tool": tool_name,
-                "result": await sim.call_mcp_tool(tool_name, tool_args),
-            }
-            if args.report:
-                Path(args.report).write_text(json.dumps(sim.host.build_report(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                summary["report"] = args.report
-            print(json.dumps(summary, ensure_ascii=False, indent=2))
-            return 0
-
-        print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
-        if args.duration > 0:
+            if not isinstance(tool_args, dict):
+                raise ValueError("--arguments must be a JSON object")
+            result = await sim.call_mcp_tool(tool_name, tool_args)
+            summary["tool_call"] = {"tool": tool_name, "result": result}
+            if result.get("isError") or "error" in result:
+                raise RuntimeError(f"Tool {tool_name} failed")
+        elif args.duration > 0:
+            if args.ui:
+                print(summary["visual_debugger_url"], file=sys.stderr, flush=True)
             await asyncio.sleep(args.duration)
-        elif args.scenario and not args.ui:
-            # Scenario finished and no interactive UI requested
-            pass
-        else:
+            if sim.process.returncode is not None:
+                raise RuntimeError(f"Device exited during simulation (code {sim.process.returncode})")
+        elif args.ui or not args.scenario:
+            print(json.dumps(summary, ensure_ascii=False, indent=2), flush=True)
             print("Simulator running. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
             await stop_event.wait()
+            summary = None  # Interactive sessions already printed their startup output.
 
         if args.report:
-            Path(args.report).write_text(json.dumps(sim.host.build_report(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return 0
+            write_report(args.report, sim.host.build_report(detailed=args.detailed_report))
+            if summary is not None:
+                summary["report"] = str(args.report)
+        return summary
 
 
 def main() -> int:
@@ -332,12 +347,17 @@ def main() -> int:
     parser.add_argument("--offline", action="store_true", help="Simulate network.internet.v1 effective=false")
     parser.add_argument("--no-enforce-caps", action="store_true", help="Disable strict capability enforcement")
     parser.add_argument("--ui", action="store_true", help="Launch offline browser visual debugger (simulator/web_preview)")
+    parser.add_argument("--open-browser", action="store_true")
     parser.add_argument("--ui-port", type=int, default=0, help="Port for --ui visual debugger (default: auto)")
     parser.add_argument("--gateway-port", type=int, default=0, help="Port for simulated :9080 reverse-proxy gateway (default: auto)")
     parser.add_argument("--stream-hz", type=float, default=0.0, help="Periodic synthetic frame push rate for active continuous streams (0 = initial frame only)")
     parser.add_argument("--scenario", help="Optional JSON scenario timeline file to replay against the running app")
     parser.add_argument("--report", help="Optional output path to write structured JSON audit report on exit")
-    return asyncio.run(_run_cli(parser.parse_args()))
+    parser.add_argument("--detailed-report", action="store_true", help="Include raw event content in --report")
+    summary = asyncio.run(run_cli(parser.parse_args()))
+    if summary is not None:
+        print(json.dumps(summary, ensure_ascii=False, indent=2))
+    return 0
 
 
 if __name__ == "__main__":

@@ -58,3 +58,15 @@ python3 tools/cli/vpp_dev.py lookup <新能力关键词>
 - `docs/guides/vpp-sdk-developer-guide.md` 中所有 Python 与 JSON 代码块语法解析无误；
 - 全仓所有 Markdown 相对路径链接无断链；
 - **若修改了 `sdk/python/vbot_app_sdk/*.py`**：重新构建符合 PEP 427 的 `vbot_app_sdk-<ver>-py3-none-any.whl` 并重新生成 `SHA256SUMS.txt`，上传至对应 GitHub Release，触发 `.github/workflows/sync-to-cnb.yml` 同步至腾讯 CNB 镜像，并在干净的 Python 3.10 虚拟环境中完成离线安装与全量测试（`sha256sum -c SHA256SUMS.txt` → 离线 `pip install` → `vpp_dev.py doctor` → `vpp_dev.py test` 全部通过且 0 跳过）。
+
+## Windows x64
+
+构建 Windows x64 离线包时，在干净的已提交源码检出目录中执行以下命令。构建需要网络和 Python 3.11，发行包在用户端离线运行。CI 会在 Windows 解压后复测，并在 Linux 上校验生成的应用。
+
+```bash
+python -m pip install ziglang==0.14.1 zstandard==0.26.0
+python tools/windows/build.py --commit HEAD --cache ../studio-downloads
+python -m pip wheel --no-deps --wheel-dir dist ./sdk
+```
+
+发行脚本从指定提交读取源码、依赖锁和启动器，忽略暂存区与工作区修改。发布前检查 ZIP 文件列表和源码摘要，发现私有文件或额外源码时终止。请只分发经审核的产物，勿上传整个 dist 目录。

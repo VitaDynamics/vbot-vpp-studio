@@ -2,6 +2,14 @@
 
 [English](CHANGELOG.md) | 中文
 
+## 未发布
+
+- `verify` 自动核对 MCP 工具契约，提供可独立保存的交付摘要。自动化错误统一返回 JSON。三平台 CI 验证电量看板在浏览器中自动更新。
+- 新增面向 Coding Agent 的跨平台源码入口 `python vpp.py`。Windows、Linux、macOS 首次运行 `doctor` 准备依赖，`verify` 一次执行检查、限时仿真、测试、打包和校验。
+- 新增 Windows x64 离线包、浏览器工作区、`dev` 和 `build` 命令、本机 TCP 仿真与跨平台打包。详见 [Windows 使用指南](docs/windows.zh-CN.md)。
+- 对齐设备 HTTP 服务状态。工作区支持组合 Agent 与 Device、搜索工程和查看操作记录。调试台新增大头四足模型、3D 障碍物地图和事件筛选。
+- 设备屏幕改为 854×480 横屏，支持试放图片和切换轮播预览。工作区可查看日志、重启仿真、单独运行测试和定位安装包。
+
 ## 1.0.0 (2026-12-07)
 
 - **VBOT VPP Studio** 首次公开发布，适配 **VPP 1.0.0**（`vbot_app_sdk 1.0.0`，`runtime_profile: "python310-s100-v1"` / `"agent-content-v1"`，支持的机器人系统软件版本详见[版本兼容矩阵](docs/compatibility.zh-CN.md)）。

@@ -2,6 +2,8 @@
 
 <p align="center">English | <a href="README.zh-CN.md">中文</a></p>
 
+On Windows, Linux and macOS, run `python vpp.py doctor` from the source root. It installs [requirements-studio.lock](requirements-studio.lock) and uses the SDK in this tree. See [setup](../skills/vpp-workspace-setup/SKILL.md). The [Windows offline bundle](../docs/windows.md) uses `requirements-win-amd64.lock`. Device code still targets Python 3.10.
+
 This directory contains:
 - `python/vbot_app_sdk/`: Complete VPP 1.0.0 Python SDK source (`vbot_app_sdk 1.0.0`, for developer reading, IDE navigation, and Coding Agent inspection; see [Compatibility Matrix](../docs/compatibility.md) for supported robot system versions).
 - `requirements-dev.lock`: Hash-locked file listing all 30 Python 3.10 runtime packages matching the robot runtime.
@@ -36,9 +38,3 @@ source .venv/bin/activate
 python -m pip install --no-index --find-links ./sdk/wheels --require-hashes -r ./sdk/requirements-dev.lock
 python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
 ```
-
-> On non-x86_64 hosts (e.g., macOS / ARM64) with internet access, install from `requirements-dev.lock` together with the pure-Python SDK wheel from Release `v1.0.0`:
-> ```bash
-> python3.10 -m pip install -r ./sdk/requirements-dev.lock
-> python3.10 -m pip install --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
-> ```

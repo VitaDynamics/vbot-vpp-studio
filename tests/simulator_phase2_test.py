@@ -46,6 +46,30 @@ async def _raw_http(host: str, port: int, method: str, target: str, body: bytes 
 
 
 class SimulatorPhase2Test(unittest.IsolatedAsyncioTestCase):
+    async def test_http_service_state_tracks_probe_and_revocation(self):
+        async with MockVppHost(app_dir=REPO_ROOT / "templates/device-web-app") as host:
+            runtime = host.runtime
+            service = runtime.services["web"]
+            self.assertEqual((await runtime.service_state("web")).state, "preparing")
+            with self.assertRaises(AppError) as error:
+                await runtime.service_state("missing")
+            self.assertEqual(error.exception.code, "SERVICE_NOT_FOUND")
+            await runtime.ready()
+            self.assertEqual((await runtime.service_state("web")).state, "ready")
+
+            gateway = SimHttpGateway()
+            route = gateway.register_route(host.app_id, "web", service.listen_host, service.listen_port)
+            host.http_routes["web"] = route
+            self.assertEqual((await runtime.service_state("web")).state, "preparing")
+            self.assertFalse(await gateway.probe_route(route.base_path))
+            self.assertEqual((await runtime.service_state("web")).state, "preparing")
+            gateway.set_route_state(route.base_path, "registered")
+            ready = await runtime.service_state("web")
+            self.assertEqual((ready.state, ready.instance_id, ready.generation), ("ready", host.run_id, 1))
+            await gateway.stop()
+            self.assertFalse(await gateway.probe_route(route.base_path))
+            self.assertEqual((await runtime.service_state("web")).state, "revoked")
+
     async def test_sim_http_gateway_prefix_stripping_probe_sse_and_404(self):
         # Minimal stdlib asyncio HTTP + SSE backend
         async def backend_handler(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
@@ -149,6 +173,9 @@ class SimulatorPhase2Test(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(qerr.exception.code, "RESOURCE_EXHAUSTED")
 
     async def test_teleop_watchdogs_and_2d_kinematics_bev_feedback(self):
+        # Avoid debug-mode traceback collection in timing-sensitive IOCP tests.
+        if sys.platform == "win32":
+            asyncio.get_running_loop().set_debug(False)
         async with MockVppHost(
             capabilities={"robot.teleop.v1", "device.data.v1", "device.streams.v1", "navigation.odometry.v1", "perception.bev_map.v1"},
             teleop_zero_timeout_s=0.06,
@@ -197,6 +224,29 @@ class SimulatorPhase2Test(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(st, 200)
                 self.assertIn("text/html", hdr["content-type"])
                 self.assertIn(b"VBOT VPP Studio", body)
+                for asset, mime in [("debugger.js", "text/javascript"), ("debugger.css", "text/css"),
+                                    ("scene.js", "text/javascript")]:
+                    self.assertIn(asset.encode(), body)
+                    code, headers, data = await _raw_http("127.0.0.1", ui.port, "GET", "/" + asset)
+                    self.assertEqual(code, 200)
+                    self.assertIn(mime, headers["content-type"])
+                    self.assertTrue(data)
+                code, headers, data = await _raw_http("127.0.0.1", ui.port, "GET", "/babo.mesh")
+                self.assertEqual(code, 200)
+                self.assertEqual(headers["content-type"], "application/octet-stream")
+                offset = 4 + int.from_bytes(data[:4], "little")
+                parts = json.loads(data[4:offset])
+                names = set()
+                for part in parts:
+                    if part["parent"] is not None:
+                        self.assertIn(part["parent"], names)
+                    names.add(part["name"])
+                    offset += 9 * part["points"] + 6 * part["faces"]
+                    offset += offset % 2
+                self.assertEqual(offset, len(data))
+                self.assertTrue({"head_pitch", "head_yaw", "FR_foot", "FL_foot", "RR_foot", "RL_foot"} <= names)
+                code, _, _ = await _raw_http("127.0.0.1", ui.port, "GET", "/server.py")
+                self.assertEqual(code, 404)
 
                 # 2. Screen returns 204 initially, then JPEG bytes after screen.show_image
                 st204, _, _ = await _raw_http("127.0.0.1", ui.port, "GET", "/api/screen/current")
@@ -235,6 +285,8 @@ class SimulatorPhase2Test(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(ev_line.startswith(b"data: "))
                     ev_json = json.loads(ev_line[6:].decode("utf-8"))
                     self.assertEqual(ev_json["type"], "snapshot")
+                    self.assertEqual(ev_json["state"]["obstacle_x_m"], 1.25)
+                    self.assertEqual(ev_json["state"]["transport"], host.transport)
                     self.assertAlmostEqual(ev_json["state"]["battery"]["soc_percent"], 33.5)
                 finally:
                     writer.close()

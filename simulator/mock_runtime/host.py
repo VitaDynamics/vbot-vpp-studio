@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 import os
+import secrets
 from pathlib import Path
 import socket
 import struct
@@ -19,6 +20,7 @@ from typing import Any
 import uuid
 import wave
 
+from .gateway import GatewayRoute
 from .state import AuditLog, DataPace, VirtualDeviceState, now_ns, wall_ns
 
 _VPD2_HEADER = struct.Struct("!4sIIII16sQQII")
@@ -84,6 +86,7 @@ class MockVppHost:
         teleop_idle_release_s: float = 30.0,
         max_run_streams: int = 4,
         max_run_subscriptions: int = 8,
+        transport: str | None = None,
     ) -> None:
         self._by_id, self._all_caps = _load_known_caps()
         self.app_dir = Path(app_dir).resolve() if app_dir else None
@@ -120,6 +123,7 @@ class MockVppHost:
 
         self.device = VirtualDeviceState()
         self.audit = AuditLog()
+        self.assertions_passed = 0
         if self.resource_profile == "device-state-small-v1" and (
             "camera.jpeg.v1" in self.declared_capabilities
             or "perception.depth.v1" in self.declared_capabilities
@@ -136,8 +140,14 @@ class MockVppHost:
         self.resources_dir: Path | None = None
         self.runtime = None
         self.robot = None
+        self.http_routes: dict[str, GatewayRoute] = {}
 
+        self._requested_transport = transport or os.environ.get("VPP_SIM_TRANSPORT")
+        self.transport = self._requested_transport or ("tcp" if os.name == "nt" else "unix")
+        if self.transport not in ("tcp", "unix") or (os.name == "nt" and self.transport == "unix"):
+            raise ValueError("Unsupported simulator transport: " + self.transport)
         self._servers: list[asyncio.AbstractServer] = []
+        self._stopping = False
         self._bg_tasks: set[asyncio.Task] = set()
 
         # Runtime state registries
@@ -153,6 +163,7 @@ class MockVppHost:
         self._screen_contents: dict[str, dict[str, Any]] = {}
         self._active_screen_id: str | None = None
         self._screen_generation: int = 0
+        self._preview_slides: list[bytes | dict[str, Any]] = []
         self._video_playbacks: dict[str, dict[str, Any]] = {}
         self._active_video_id: str | None = None
         self._teleop_sessions: dict[str, dict[str, Any]] = {}
@@ -220,7 +231,7 @@ class MockVppHost:
                 raise _SimError("SOURCE_GONE", f"source file not found: {source.get('path')}")
             return path
         if kind == "bytes" and allow_bytes:
-            raw = self._staged_images.get((content_id, index))
+            raw = self._staged_images.pop((content_id, index), None)
             if raw is None:
                 raise _SimError("IMAGE_NOT_STAGED", "staged image bytes not found")
             if hashlib.sha256(raw).hexdigest() != source.get("sha256"):
@@ -229,12 +240,14 @@ class MockVppHost:
         raise _SimError("BAD_REQUEST", f"unsupported media source kind: {kind}")
 
     async def start(self) -> "MockVppHost":
+        self._stopping = False
         repo_sdk = str(Path(__file__).resolve().parents[2] / "sdk" / "python")
         if repo_sdk not in sys.path:
             sys.path.insert(0, repo_sdk)
 
         from vbot_app_sdk.broker import Robot
-        from vbot_app_sdk.runtime import HttpService, Runtime
+        from vbot_app_sdk.runtime import HttpService
+        from vbot_app_sdk._transport import SimRuntime
 
         self._tmp = tempfile.TemporaryDirectory(prefix="vpp-sim-")
         self.work_dir = Path(self._tmp.name)
@@ -256,7 +269,12 @@ class MockVppHost:
         data_ctrl_sock = sock_dir / "data-control.sock"
         data_urgent_sock = sock_dir / "data-urgent.sock"
 
+        # macOS and Linux limit Unix socket names in bytes, including the temp directory.
+        if not self._requested_transport and len(os.fsencode(broker_urgent_sock)) >= 104:
+            self.transport = "tcp"
+
         # Build Runtime services matching manifest
+        self.http_routes.clear()
         services_cfg: dict[str, HttpService] = {}
         mcp_host, mcp_port, mcp_path = "", 0, ""
         manifest_services = self.manifest.get("services", {})
@@ -286,7 +304,8 @@ class MockVppHost:
             },
         }
 
-        self.runtime = Runtime(
+        self.runtime = SimRuntime(
+            ipc_token=secrets.token_hex(32) if self.transport == "tcp" else "",
             app_id=self.app_id,
             app_version=self.app_version,
             installation_id=self.installation_id,
@@ -307,32 +326,96 @@ class MockVppHost:
         )
         self.robot = Robot(self.runtime)
 
-        # Start all 8 Unix domain socket listeners
-        self._servers = [
-            await asyncio.start_unix_server(self._handle_rpc_client, path=str(broker_sock)),
-            await asyncio.start_unix_server(self._handle_rpc_client, path=str(broker_urgent_sock)),
-            await asyncio.start_unix_server(self._handle_rpc_client, path=str(data_ctrl_sock)),
-            await asyncio.start_unix_server(self._handle_rpc_client, path=str(data_urgent_sock)),
-            await asyncio.start_unix_server(self._handle_pcm_client, path=str(pcm_sock)),
-            await asyncio.start_unix_server(self._handle_teleop_client, path=str(teleop_sock)),
-            await asyncio.start_unix_server(self._handle_data_client, path=str(data_sock)),
-        ]
-        # image-input.sock needs raw socket for SCM_RIGHTS recvmsg
-        self._image_server_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self._image_server_sock.bind(str(image_sock))
-        self._image_server_sock.listen(16)
-        self._image_server_sock.setblocking(False)
-        self._spawn(self._accept_image_uploads())
+        channels = {
+            broker_sock: self._handle_rpc_client,
+            broker_urgent_sock: self._handle_rpc_client,
+            data_ctrl_sock: self._handle_rpc_client,
+            data_urgent_sock: self._handle_rpc_client,
+            pcm_sock: self._handle_pcm_client,
+            teleop_sock: self._handle_teleop_client,
+            data_sock: self._handle_data_client,
+        }
+        try:
+            if self.transport == "tcp":
+                channels[image_sock] = self._receive_image
+            else:
+                self._image_server_sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self._image_server_sock.bind(str(image_sock))
+                self._image_server_sock.listen(16)
+                self._image_server_sock.setblocking(False)
+                self._spawn(self._accept_image_uploads())
 
+            for path, handler in channels.items():
+                def accept(reader, writer, callback=handler):
+                    if self._stopping:
+                        writer.close()
+                        return
+                    task = self._spawn(self._serve_client(callback, reader, writer))
+                    # Cancellation before the first coroutine step skips its finally block.
+                    task.add_done_callback(lambda _: writer.close())
+
+                if self.transport == "tcp":
+                    server = await asyncio.start_server(accept, "127.0.0.1", 0)
+                    self.runtime.ports[path.name] = server.sockets[0].getsockname()[1]
+                else:
+                    server = await asyncio.start_unix_server(accept, path=str(path))
+                self._servers.append(server)
+        except BaseException:
+            await self.stop()
+            raise
         return self
 
+    async def _serve_client(self, handler, reader, writer):
+        try:
+            if self.transport == "tcp":
+                token = await asyncio.wait_for(reader.readexactly(32), 5)
+                if not secrets.compare_digest(token, bytes.fromhex(self.runtime.ipc_token)):
+                    return
+            await handler(reader, writer)
+        except (asyncio.IncompleteReadError, asyncio.TimeoutError, ConnectionError):
+            pass
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except OSError:
+                pass
+
+    async def _receive_image(self, reader, writer):
+        async def receive():
+            line = await reader.readline()
+            if len(line) > 4096:
+                raise ValueError("image header too long")
+            meta = json.loads(line)
+            size, index, cid = meta["size"], meta["index"], meta["content_id"]
+            if (type(size) is not int or not 0 < size <= 8 * 1024**2
+                    or type(index) is not int or not 0 <= index < 1000
+                    or not isinstance(cid, str) or len(cid) != 32):
+                raise ValueError("invalid image metadata")
+            data = await reader.readexactly(size)
+            if hashlib.sha256(data).hexdigest() != meta["sha256"]:
+                raise ValueError("image digest mismatch")
+            if sum(map(len, self._staged_images.values())) + size > 32 * 1024**2:
+                raise ValueError("image staging limit exceeded")
+            self._staged_images[(cid, index)] = data
+
+        try:
+            await asyncio.wait_for(receive(), 5)
+            result = {"ok": True}
+        except (ValueError, TypeError, KeyError, asyncio.IncompleteReadError, asyncio.TimeoutError) as exc:
+            result = {"ok": False, "code": "IMAGE_UPLOAD_FAILED", "message": str(exc)}
+        writer.write(json.dumps(result).encode() + b"\n")
+        await writer.drain()
+
     async def stop(self) -> None:
+        self._stopping = True
+        for srv in self._servers:
+            srv.close()
         for task in list(self._bg_tasks):
             task.cancel()
         if self._bg_tasks:
             await asyncio.gather(*list(self._bg_tasks), return_exceptions=True)
         for srv in self._servers:
-            srv.close()
             await srv.wait_closed()
         self._servers.clear()
         if hasattr(self, "_image_server_sock"):
@@ -361,7 +444,7 @@ class MockVppHost:
         await self.stop()
 
     def write_sim_config(self) -> Path:
-        """Write a simulator runtime descriptor used by bootstrap/sitecustomize.py."""
+        """Write a simulator runtime descriptor used by bootstrap/launch.py."""
         assert self.work_dir is not None and self.runtime is not None
         cfg_path = self.work_dir / "sim-runtime.json"
         cfg = {
@@ -374,6 +457,8 @@ class MockVppHost:
             "resources": str(self.runtime.resources),
             "data": str(self.runtime.data),
             "temp": str(self.runtime.temp),
+            "ports": self.runtime.ports,
+            "ipc_token": self.runtime.ipc_token,
             "broker_socket": str(self.runtime.broker_socket),
             "data_socket": str(self.runtime.data_socket),
             "data_control_socket": str(self.runtime.data_control_socket),
@@ -428,6 +513,13 @@ class MockVppHost:
             except OSError:
                 pass
 
+    def http_service_state(self, name: str) -> str:
+        route = self.http_routes.get(name)
+        if route is not None:
+            return route.service_state
+        # An in-process SDK test can use MockVppHost without a proxy.
+        return "ready" if self.audit.ready_called else "preparing"
+
     async def _dispatch(self, method: str, params: dict[str, Any]) -> Any:
         # ---- Runtime ----
         if method == "runtime.ready":
@@ -436,15 +528,17 @@ class MockVppHost:
         if method == "runtime.service_state":
             self._require_cap("services.http.v1")
             self._require_cap("services.http.state.v1")
-            name = params.get("name", "")
+            if set(params) != {"name"} or not isinstance(params["name"], str):
+                raise _SimError("BAD_REQUEST", "expected HTTP service name")
+            name = params["name"]
             svc = self.runtime.services.get(name) if self.runtime else None
             if svc is None:
-                raise _SimError("BAD_REQUEST", f"unknown HTTP service: {name}")
+                raise _SimError("SERVICE_NOT_FOUND", f"unknown HTTP service: {name}")
             return {
                 "name": name,
                 "instance_id": svc.instance_id,
                 "generation": svc.generation,
-                "state": "registered" if self.audit.ready_called else "pending",
+                "state": self.http_service_state(name),
             }
         if method == "capabilities":
             return {
@@ -1190,6 +1284,14 @@ class MockVppHost:
             return resolved[:6] in (b"GIF87a", b"GIF89a")
         return resolved.suffix.lower() == ".gif"
 
+    def _preview_image(self, source: bytes | Path) -> tuple[bytes, str]:
+        raw = source if isinstance(source, bytes) else source.read_bytes()
+        if raw[:6] in (b"GIF87a", b"GIF89a"):
+            return raw, "image/gif"
+        if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            return raw, "image/png"
+        return raw, "image/jpeg"
+
     def _handle_screen(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
         self._require_cap("display.image.v1")
         if action == "stage_playlist":
@@ -1210,6 +1312,7 @@ class MockVppHost:
 
             cid = params["content_id"]
             first_resolved: bytes | Path | None = None
+            preview_slides = []
             if action == "show_image":
                 resolved = self._resolve_media_source(params["source"], allow_bytes=True, content_id=cid, index=0)
                 first_resolved = resolved
@@ -1225,6 +1328,8 @@ class MockVppHost:
                 animated = False
                 for idx, slide in enumerate(slides):
                     resolved = self._resolve_media_source(slide["source"], allow_bytes=True, content_id=cid, index=idx)
+                    # Bytes are consumed during staging. Revalidate file references on selection.
+                    preview_slides.append(resolved if isinstance(resolved, bytes) else slide["source"])
                     if first_resolved is None:
                         first_resolved = resolved
                     if self._is_gif(resolved):
@@ -1233,15 +1338,10 @@ class MockVppHost:
                 slide_count = len(slides)
                 interval_ms = params["interval_ms"]
 
-            if first_resolved is not None:
-                raw_img = first_resolved if isinstance(first_resolved, bytes) else first_resolved.read_bytes()
-                if raw_img[:6] in (b"GIF87a", b"GIF89a"):
-                    mime = "image/gif"
-                elif raw_img[:8] == b"\x89PNG\r\n\x1a\n":
-                    mime = "image/png"
-                else:
-                    mime = "image/jpeg"
-                self.device.current_screen_image = (raw_img, mime)
+            if first_resolved is None:
+                raise _SimError("SLIDESHOW_EMPTY", "no slides to display")
+            self.device.current_screen_image = self._preview_image(first_resolved)
+            self._preview_slides = preview_slides
             self.audit.record_event("screen", f"{action} slides={slide_count}", content_id=cid, action=action, slides=slide_count)
 
             if self._active_screen_id and self._active_screen_id in self._screen_contents:
@@ -1258,6 +1358,8 @@ class MockVppHost:
                 "content_id": cid,
                 "kind": action,
                 "slide_count": slide_count,
+                "fit": params.get("fit", "contain"),
+                "background": params.get("background", "000000"),
                 "interval_ms": interval_ms,
                 "on_covered": on_covered,
                 "state": "paused" if (covered and on_covered == "pause") else "showing",
@@ -1292,6 +1394,9 @@ class MockVppHost:
             sc["state"] = "ended"
             sc["display_state"] = "ended"
             sc["end_reason"] = "stopped"
+            if cid == self._active_screen_id:
+                self.device.current_screen_image = None
+                self._preview_slides.clear()
             return self._screen_snapshot(sc)
         if action == "pause":
             sc["state"] = "paused"
@@ -1302,16 +1407,18 @@ class MockVppHost:
             sc["pause_reason"] = None
             sc["display_state"] = "covered" if self.device.screen_covered else "visible"
             return self._screen_snapshot(sc)
-        if action == "next":
-            sc["index"] = ((sc["index"] or 0) + 1) % max(1, sc["slide_count"])
-            return self._screen_snapshot(sc)
-        if action == "previous":
-            sc["index"] = ((sc["index"] or 0) - 1) % max(1, sc["slide_count"])
-            return self._screen_snapshot(sc)
-        if action == "go_to":
-            idx = params["index"]
-            if idx >= sc["slide_count"]:
-                raise _SimError("BAD_REQUEST", "index out of range")
+        if action in ("next", "previous", "go_to"):
+            if cid != self._active_screen_id or not self._preview_slides:
+                raise _SimError("FOREIGN_SESSION", "no active slideshow for this content")
+            if action == "go_to":
+                idx = params["index"]
+                if not 0 <= idx < sc["slide_count"]:
+                    raise _SimError("BAD_REQUEST", "index out of range")
+            else:
+                idx = (sc["index"] + (1 if action == "next" else -1)) % sc["slide_count"]
+            source = self._preview_slides[idx]
+            resolved = self._resolve_media_source(source) if isinstance(source, dict) else source
+            self.device.current_screen_image = self._preview_image(resolved)
             sc["index"] = idx
             return self._screen_snapshot(sc)
         if action == "set_interval":
@@ -2080,15 +2187,16 @@ class MockVppHost:
     # 9. Phase 2: Structured Audit Report & Web Preview Live Snapshot
     # =========================================================================
 
-    def build_report(self) -> dict[str, Any]:
-        """Build a structured JSON-serializable audit report for CI & Coding Agents."""
-        return {
+    def build_report(self, *, detailed: bool = False) -> dict[str, Any]:
+        """Export aggregate evidence by default. Only local opt-in includes event content."""
+        summary = {
+            "studio_report_version": 1,
+            "detail": "full" if detailed else "summary",
             "app_id": self.app_id,
             "app_version": self.app_version,
-            "run_id": self.run_id,
             "ready_called": self.audit.ready_called,
-            "resource_profile": self.resource_profile or None,
-            "warnings": list(self.audit.warnings),
+            "warning_count": len(self.audit.warnings),
+            "assertions_passed": self.assertions_passed,
             "counts": {
                 "operations": len(self.audit.operations),
                 "speeches": len(self.audit.speeches),
@@ -2100,6 +2208,14 @@ class MockVppHost:
                 "teleop_sessions": len(self.audit.teleop_sessions),
                 "timeline_events": len(self.audit.timeline),
             },
+        }
+        if not detailed:
+            return summary
+        return {
+            **summary,
+            "run_id": self.run_id,
+            "resource_profile": self.resource_profile or None,
+            "warnings": list(self.audit.warnings),
             "speeches": list(self.audit.speeches),
             "operations": [
                 {"method": op["method"], "arguments": op["arguments"], "state": op["state"], "task_id": op["task_id"]}

@@ -2,6 +2,8 @@
 
 <p align="center"><a href="compatibility.md">English</a> | 中文</p>
 
+[Windows x64 离线包](windows.zh-CN.md) 在开发机使用 CPython 3.13，目标运行环境档案和安装包格式仍为 VPP 1.0.0。S100 原生辅助程序需要 AArch64 ELF 文件。
+
 ## SDK 与机器人系统软件版本兼容表
 
 同一版本的 VPP Python SDK 可兼容多个机器人系统软件大版本。后续新发布的系统软件版本若保持 SDK 接口兼容，仅需在下表中补充支持的系统版本号即可：

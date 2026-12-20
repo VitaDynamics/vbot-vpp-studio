@@ -10,3 +10,18 @@ dist/*
 !dist/.gitkeep
 sdk/dist/
 sdk/wheels/
+
+sdk/build/
+sdk/python/*.egg-info/
+
+/.vpp/
+
+# Local credentials and diagnostic output
+.env
+.env.*
+*.log
+*.log.*
+*.pem
+*.key
+*.pfx
+*.p12

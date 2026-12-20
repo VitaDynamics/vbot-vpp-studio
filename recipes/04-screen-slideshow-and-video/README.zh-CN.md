@@ -4,6 +4,6 @@
 
 **涉及能力**：`display.image.v1`, `display.image.animated.v1`, `display.slideshow.v1`, `display.transition.v1`, `video.file.v1`
 
-演示在 480×854 屏幕上展示静图与 GIF 动图、带转场效果的轮播列表，以及与本地 H.264/H.265 视频播放的切换衔接。
+演示在 854×480 屏幕上展示静图与 GIF 动图、带转场效果的轮播列表，以及与本地 H.264/H.265 视频播放的切换衔接。
 
 完整参考代码见 [`recipe.py`](recipe.py)。

@@ -1,17 +1,17 @@
 ---
 name: vpp-app-architect
-description: Analyze a user's robot app idea against catalog/capabilities.json, decide feasibility and boundaries, select the minimal VPP 1.0.0 app profile (device-web-app, agent-mcp-app, skill-only-app, or vpu-codec-app), and design manifest.json.
+description: Analyze a user's robot app idea against catalog/capabilities.json, decide feasibility and boundaries, choose Agent and Device components, and design manifest.json.
 ---
 
 # VPP App Architect
 
-1. **Run `python3 tools/cli/vpp_dev.py lookup <topics...>` (or `--list`) first.** Never read the full 2,500-line developer guide wholesale; query only the needed capabilities to confirm exact IDs, prerequisites, `max_hz` limits, and `recipe` paths. Never promise capabilities absent from `catalog/capabilities.json`.
-2. **Choose the minimal application category**:
-   - Prompt/conversation orchestration only -> `skill-only-app` (`agent-content-v1`, empty capabilities).
-   - Browser dashboard, local media/USB player, autonomous sensor monitor -> `device-web-app` (`python310-s100-v1`).
-   - Voice-assistant-triggered robot tools -> `agent-mcp-app` (`python310-s100-v1`, requires both 1 Skill and `internal_mcp`).
-   - Direct S100 hardware video decode/encode -> `vpu-codec-app` (`codec.vpu.v1` + `components.device.executables`).
-   - Dual-service (both LAN HTTP and internal MCP) is supported: at most 1 public HTTP service + 1 internal MCP service per app.
+Use the launcher selected in `vpp-workspace-setup` for all `python vpp.py` commands. Keep Device code compatible with Python 3.10.
+
+1. **Run `python vpp.py lookup <topics...>` (or `--list`) first.** Never read the full 2,500-line developer guide wholesale; query only the needed capabilities to confirm exact IDs, prerequisites, `max_hz` limits, and `recipe` paths. Never promise capabilities absent from `catalog/capabilities.json`.
+2. **Choose components independently.**
+   - Use `--components agent` for conversation skills with no process and `--components device` for local Python logic, media or sensors.
+   - Use `--components agent device` for both. Add `--agent-tool` only for a Skill that calls a Device tool. Include `--lan-page` only for a LAN page. An app may have one LAN service and one internal tool service.
+   - Hardware video decode/encode on S100 needs `codec.vpu.v1`, `components.device.executables` and the dedicated `vpp-vpu-codec` instructions.
 3. **Compute minimal capability set & prerequisites**:
    - Add every `requires` dependency declared in `catalog/capabilities.json` (e.g., `device.data.v1` for states/events/queries, `device.streams.v1` for camera/mic/remote audio, `display.image.v1` for slideshow/GIF/transition, `audio.file.v1` for file volume/continue, `services.http.v1` for public HTTP).
    - **Camera selection rule**: choose `camera.jpeg.v1` (`robot.camera.capture_jpeg()`, 1 Hz limit) for **photo / snapshot / low-frequency still-image** apps; choose `camera.{left|right}.video.h265[.{half|quarter}].v1` (`robot.camera.open_video()`) for **video / live streaming / recording / continuous visual** tasks (pair with `codec.vpu.v1` when decoded pixel frames are needed). Never use JPEG capture for continuous video.

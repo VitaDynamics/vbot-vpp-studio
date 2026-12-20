@@ -15,6 +15,8 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "packager"))
 
+from privacy import is_private
+from file_ops import is_link, is_reserved
 from capability_rules import BY_ID  # noqa: E402
 from package import Limits as PackageLimits, _OMIT_ROOTS  # noqa: E402
 
@@ -155,6 +157,7 @@ def _check_package_budget(
     limits: PackageLimits,
     errors: list[str],
     warnings: list[str],
+    files: list[str] | None = None,
 ) -> dict[str, int]:
     """Pre-flight check against .vbot archive/payload/file/path limits."""
     total_bytes = 0
@@ -164,6 +167,19 @@ def _check_package_budget(
         if relative == Path("."):
             dirs[:] = sorted(d for d in dirs if d not in _OMIT_ROOTS)
         dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        found = set()
+        for name in dirs + names:
+            if is_private(name):
+                errors.append(f"runtime/private file cannot be packaged: {(relative / name).as_posix()}")
+            if name.casefold() in found:
+                errors.append(f"case-insensitive filename collision: {relative / name}")
+            found.add(name.casefold())
+            if is_reserved(name):
+                warnings.append(f"Windows reserved filename: {relative / name}")
+        for name in dirs[:]:
+            if is_link(Path(directory) / name):
+                dirs.remove(name)
+                errors.append(f"unsupported directory link: {relative / name}")
         for name in sorted(names):
             if name.endswith(".pyc"):
                 continue
@@ -177,6 +193,8 @@ def _check_package_budget(
                 continue
             if not stat.S_ISREG(st.st_mode):
                 continue
+            if files is not None:
+                files.append(rel_posix)
             file_count += 1
             total_bytes += st.st_size
             if len(rel_posix) > limits.path_chars:
@@ -220,7 +238,7 @@ def _check_package_budget(
     }
 
 
-def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None) -> dict:
+def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None, list_files: bool = False) -> dict:
     errors: list[str] = []
     warnings: list[str] = []
     app_dir = app_dir.resolve()
@@ -233,7 +251,8 @@ def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None) -> 
     except json.JSONDecodeError as exc:
         return {"ok": False, "errors": [f"invalid manifest.json: {exc}"], "warnings": []}
 
-    package_stats = _check_package_budget(app_dir, package_limits or PackageLimits(), errors, warnings)
+    files = [] if list_files else None
+    package_stats = _check_package_budget(app_dir, package_limits or PackageLimits(), errors, warnings, files)
 
     compat = manifest.get("compatibility", {})
     req = set(compat.get("required_capabilities", []))
@@ -283,13 +302,31 @@ def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None) -> 
     )
     device_dir = app_dir / "device"
     if device_dir.is_dir():
+        inventory = json.loads((REPO_ROOT / "catalog/runtime-packages.json").read_text(encoding="utf-8"))
+        known = {entry["name"].lower().replace("-", "_") for entry in inventory["packages"]}
+        known.update({"vbot_app_sdk", "jwt", "dotenv", "multipart", "rpds", "attr"})
+        known.update(path.stem for path in device_dir.iterdir())
+        unavailable = {"winreg", "msvcrt", "winsound", "win32api", "tomllib", "wsgiref.types"}
         for py_file in sorted(device_dir.rglob("*.py")):
             src = py_file.read_text(encoding="utf-8")
             try:
-                tree = ast.parse(src, filename=str(py_file))
+                tree = ast.parse(src, filename=str(py_file), feature_version=(3, 10))
+                compile(tree, str(py_file), "exec", dont_inherit=True)
             except SyntaxError as exc:
-                errors.append(f"syntax error in {py_file.relative_to(app_dir)}: {exc}")
+                errors.append(f"Python 3.10 syntax error in {py_file.relative_to(app_dir)}: {exc}")
                 continue
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                    modules = [node.module]
+                else:
+                    continue
+                for module in modules:
+                    key = module.split(".")[0]
+                    if key not in known and (module in unavailable or key not in sys.stdlib_module_names):
+                        warnings.append(f"{py_file.relative_to(app_dir)}:{node.lineno}: verify '{module}' "
+                                        "is available on the Python 3.10 robot runtime")
             _check_static_max_hz(tree, py_file.relative_to(app_dir), errors)
             for pattern, cap in SDK_USAGE_RULES:
                 if re.search(pattern, src) and cap not in declared:
@@ -347,6 +384,7 @@ def check_app(app_dir: Path, *, package_limits: PackageLimits | None = None) -> 
         "ok": len(errors) == 0,
         "app_dir": str(app_dir),
         "package_stats": package_stats,
+        **({"package_files": sorted([*files, "build/files.json"])} if files is not None else {}),
         "errors": errors,
         "warnings": warnings,
     }

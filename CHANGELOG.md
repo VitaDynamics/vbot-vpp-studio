@@ -2,6 +2,14 @@
 
 English | [中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- `verify` checks live MCP contracts and can save a delivery summary. Automation errors use JSON. Native CI verifies automatic battery dashboard updates in Chromium.
+- Added the cross-platform `python vpp.py` source launcher for coding agents. On Windows, Linux and macOS, `doctor` prepares dependencies and `verify` runs checks, bounded simulation, tests, packaging and validation.
+- Added a Windows x64 offline bundle, browser workspace, `dev` and `build` commands, loopback simulator transport and portable packaging. See [Windows setup](docs/windows.md).
+- Aligned HTTP service states with the device gateway. Combine Agent and Device components, search projects and inspect action history in the workspace. The debugger adds a quadruped model, a 3D obstacle map and event filters.
+- Preview images and manual slide changes on the 854×480 landscape screen. Inspect logs, restart a simulation, run tests independently and locate built packages from the workspace.
+
 ## 1.0.0 (2026-12-07)
 
 - Initial public release of **VBOT VPP Studio** for **VPP 1.0.0** (`vbot_app_sdk 1.0.0`, `runtime_profile: "python310-s100-v1"` / `"agent-content-v1"`; see [Compatibility Matrix](docs/compatibility.md) for supported robot system software versions).

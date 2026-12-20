@@ -5,7 +5,9 @@ description: Guide safe deployment of a validated .vbot package on VPP 1.0.0 com
 
 # VPP App Deploy
 
-Only deploy archives that passed `vpp_dev.py validate`.
+Use the launcher selected in `vpp-workspace-setup` for all `python vpp.py` commands. Keep Device code compatible with Python 3.10.
+
+Only deploy archives that passed `vpp.py validate`.
 
 ## Product SKU Prerequisite (`MAX` / `DEV` / `EDU`)
 

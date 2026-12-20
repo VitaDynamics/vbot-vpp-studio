@@ -2,6 +2,8 @@
 
 <p align="center"><a href="README.md">English</a> | 中文</p>
 
+Windows、Linux、macOS 源码工作区先运行 `python vpp.py doctor`，自动按 [requirements-studio.lock](requirements-studio.lock) 安装开发机依赖，直接使用仓库中的 SDK。详见[环境准备](../skills/vpp-workspace-setup/SKILL.md)。`requirements-win-amd64.lock` 用于构建 [Windows x64 离线包](../docs/windows.zh-CN.md)。设备仍使用 Python 3.10。
+
 本目录包含：
 - `python/vbot_app_sdk/`：VPP 1.0.0 完整 Python SDK 源码（`vbot_app_sdk 1.0.0`，供开发者阅读、IDE 跳转与 Coding Agent 检索；支持的机器人系统软件版本见[版本兼容矩阵](../docs/compatibility.zh-CN.md)）。
 - `requirements-dev.lock`：与设备运行环境完全一致的 30 个 Python 3.10 依赖哈希锁定文件。
@@ -36,9 +38,3 @@ source .venv/bin/activate
 python -m pip install --no-index --find-links ./sdk/wheels --require-hashes -r ./sdk/requirements-dev.lock
 python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
 ```
-
-> 若在非 x86_64 平台（如 macOS / ARM64）在线开发，可直接安装 `requirements-dev.lock` 与 Release 中的纯 Python wheel：
-> ```bash
-> python3.10 -m pip install -r ./sdk/requirements-dev.lock
-> python3.10 -m pip install --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
-> ```

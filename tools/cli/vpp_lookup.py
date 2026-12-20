@@ -146,7 +146,7 @@ EXTRA_TOPICS: dict[str, dict[str, Any]] = {
         "guide_section": "2.5",
         "recipe": None,
         "apis": [],
-        "note": "Package limits: .vbot archive <= 512 MiB, unpacked payload <= 1 GiB, <= 10,000 files, path <= 256 chars, metadata <= 1 MiB. Pre-checked by `vpp_dev.py check`, hard-enforced by `pack-app` and `validate`.",
+        "note": "Package limits: .vbot archive <= 512 MiB, unpacked payload <= 1 GiB, <= 10,000 files, path <= 256 chars, metadata <= 1 MiB. Pre-checked by `vpp.py check`, hard-enforced by `pack-app` and `validate`.",
     },
     "errors": {
         "guide_section": "4",
@@ -198,7 +198,7 @@ def list_topics_markdown() -> str:
     lines = [
         "# VPP 1.0.0 Quick Lookup Index",
         "",
-        "Run: `python3 tools/cli/vpp_dev.py lookup <topic_or_capability...>` (add `--with-guide` for full section prose, `--format json` for JSON).",
+        "Run: `python vpp.py lookup <topic_or_capability...>` (add `--with-guide` for full section prose, `--format json` for JSON).",
         "",
         "| Section | Keywords | Capabilities | `max_hz` | Recipe |",
         "| --- | --- | --- | --- | --- |",
@@ -357,7 +357,7 @@ def format_lookup_markdown(result: dict[str, Any]) -> str:
     if not result["capabilities"] and not result["extra_topics"]:
         return (
             f"No capabilities matched {result['queries']!r}.\n"
-            "Run `python3 tools/cli/vpp_dev.py lookup --list` to see all available topics and capabilities."
+            "Run `python vpp.py lookup --list` to see all available topics and capabilities."
         )
     lines: list[str] = []
 

@@ -13,6 +13,7 @@ import socket
 import tempfile
 import uuid
 
+from . import _transport
 from .broker import _with_timeout
 from .media_files import UsbFileRef
 from .runtime import AppError, CallContext
@@ -54,7 +55,7 @@ def _interval(value: int) -> int:
     return value
 
 
-def _source(source: ImageSource) -> dict:
+def _source(source: ImageSource, runtime) -> dict:
     if isinstance(source, bytes):
         if not source or len(source) > _MAX_UPLOAD:
             raise AppError("IMAGE_TOO_LARGE", "Expected 1 byte to 8 MiB")
@@ -62,7 +63,7 @@ def _source(source: ImageSource) -> dict:
     if isinstance(source, UsbFileRef):
         return asdict(source)
     if isinstance(source, (str, Path)):
-        path = str(source)
+        path = _transport.media_path(runtime, source)
         if not path.startswith(("/app/", "/data/")):
             raise AppError("INVALID_PATH", "Expected an image under /app or /data")
         return {"kind": "app", "path": path}
@@ -190,7 +191,7 @@ class Screen:
         ):
             raise AppError("INVALID_DURATION", "Expected 1000–86400000 milliseconds or None")
         args = _options(content_id, fit, background, on_covered)
-        args.update(source=_source(source), duration_ms=duration_ms or 0)
+        args.update(source=_source(source, self._robot.runtime), duration_ms=duration_ms or 0)
         if animation != "auto":
             args["animation"] = animation
         if transition is not None:
@@ -235,7 +236,7 @@ class Screen:
         for index, item in enumerate(slides):
             if not isinstance(item, SlideItem):
                 item = SlideItem(item)
-            ref = {"source": _source(item.source)}
+            ref = {"source": _source(item.source, self._robot.runtime)}
             if item.duration_ms is not None:
                 ref["duration_ms"] = ("animation" if item.duration_ms == "animation"
                                       else _interval(item.duration_ms))
@@ -284,6 +285,9 @@ class Screen:
         endpoint = self._robot.runtime.broker_socket.with_name("image-input.sock")
 
         async def submit():
+            runtime = self._robot.runtime
+            if isinstance(runtime, _transport.SimRuntime) and runtime.ports:
+                return await _transport.upload_bytes(runtime, content_id, index, source)
             loop = asyncio.get_running_loop()
             with tempfile.NamedTemporaryFile(dir="/tmp") as image:
                 image.write(source)

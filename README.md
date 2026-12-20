@@ -6,60 +6,34 @@
 
 [Developer Guide](docs/guides/vpp-sdk-developer-guide.md) · [Tutorials](docs/tutorials/README.md) · [Examples](examples/README.md) · [Agent Quickstart](docs/agents/README.md) · [Local Simulator](simulator/README.md) · [Compatibility](docs/compatibility.md) · [SDK Setup](sdk/README.md) · [Contributing Standard](CONTRIBUTING.md) · [CNB Mirror (Mainland China)](https://cnb.cool/Vbot/vbot-vpp-studio)
 
-VBOT VPP Studio equips both developers and Coding Agents (Codex, Claude Code, Cursor, OpenCode, Antigravity) with everything needed to go from a natural-language idea to a validated `.vbot` application package for **VPP 1.0.0** (`vbot_app_sdk 1.0.0`; see [Compatibility Matrix](docs/compatibility.md) for supported robot system versions):
+## Give a coding agent the repository URL and a task
 
-- **SDK Source & Release Offline Bundles (`sdk/` + Releases)**: Complete VPP 1.0.0 `vbot_app_sdk` source and locked `sdk/requirements-dev.lock` in Git, with prebuilt `vbot_app_sdk-1.0.0-py3-none-any.whl` and all 30 Linux x86_64 / Python 3.10 offline wheels published in [GitHub Releases (`v1.0.0`)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.0.0) and mirrored on [Tencent CNB](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/tag/v1.0.0).
-- **Machine-Readable Truth Sources (`catalog/`, `schemas/`)**: Exact VPP 1.0.0 capabilities, prerequisites, rate limits, `vbot_app_sdk` API signatures, and JSON Schemas so Coding Agents never hallucinate APIs.
-- **Task-Oriented Agent Skills (`skills/`)**: End-to-end workflows discovered automatically via `.agents/skills/` and `.claude/skills/`.
-- **Protocol-Faithful Local Simulator (`simulator/mock_runtime/`, `simulator/fixtures/`)**: Run unmodified VPP apps locally without a physical robot, complete with capability enforcement, virtual USB storage, binary PCM/media streams, standard test media fixtures, and sensor/event/fault injection.
-- **Zero-Dependency Packager & Checker (`tools/`)**: Static capability leak checks, `.vbot` packaging, and strict validation using pure Python 3.10+ stdlib.
-- **Starter Templates, Recipes & Showcase Examples (`templates/`, `recipes/`, `examples/`)**: Production-ready scaffolds plus complete hands-on tutorials—try the [10-Minute OpenAI Skydive Embodied Cockpit Tutorial](docs/tutorials/skydive-teleop-cockpit.md) ([`examples/skydive-cockpit`](examples/skydive-cockpit/)).
+> Use https://github.com/VitaDynamics/vbot-vpp-studio to build a robot app that shows the battery level on a local network page. Simulate a change in battery level, check the page updates and deliver a validated .vbot.
 
-## Quick Start with a Coding Agent
+An agent with terminal and file access can clone this repository and follow [AGENTS.md](AGENTS.md) to implement, simulate and package the app headlessly. The [CNB mirror](https://cnb.cool/Vbot/vbot-vpp-studio) works with the same instructions. With only a URL, the agent can check the environment and ask what to build.
 
-Clone the repository and open it in your preferred Coding Agent, then describe what you want to build:
+## Try it on Windows, Linux or macOS
 
-> Build a VPP app that monitors robot battery level, displays a status page on LAN HTTP, and triggers a gentle breathing ear light + TTS reminder when SOC drops below 20%. Verify it in the local simulator and pack a validated `.vbot` package.
+Use the repository root on Windows, Linux and macOS. In the examples, use `python`, `python3` or Windows `py -3` for CPython 3.10–3.14. If only uv is available, use `uv run --no-project --python 3.13 vpp.py` in place of `python vpp.py`. In the Windows offline bundle use `.\vpp.exe`. Keep Device code compatible with Python 3.10.
 
-## Offline Environment Setup (Python 3.10, via Release `v1.0.0`)
+If both Python and uv are missing, use `.\tools\bootstrap.ps1 doctor` in Windows PowerShell or `sh tools/bootstrap.sh doctor` on Linux and macOS. Keep that command prefix for subsequent steps. The first run needs network access to fetch and verify uv and install Python under `.vpp/`.
 
-Packaging (`pack-app` / `validate`) and static checks (`check`) require only Python 3.10+ stdlib. To run MCP / LAN HTTP apps in `simulator/mock_runtime` or execute the full test suite offline, download the binary bundles from [Release `v1.0.0`](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.0.0) (see [`sdk/README.md`](sdk/README.md) for both GitHub and Mainland China CNB mirror commands):
+This example exercises a LAN page and an Agent tool together. For an existing project, skip creation and change or omit `--call app_info` to match its contract.
 
-```bash
-mkdir -p sdk/dist sdk/wheels
-gh release download v1.0.0 -R VitaDynamics/vbot-vpp-studio -D sdk/dist \
-  -p 'vbot_app_sdk-1.0.0-py3-none-any.whl' \
-  -p 'vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz' \
-  -p 'SHA256SUMS.txt'
-(cd sdk/dist && sha256sum -c SHA256SUMS.txt)
-tar -xzf sdk/dist/vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz -C sdk/wheels
-
-python3.10 -m venv .venv
-source .venv/bin/activate
-python -m pip install --no-index --find-links ./sdk/wheels --require-hashes -r ./sdk/requirements-dev.lock
-python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
+```sh
+python vpp.py doctor
+python vpp.py lookup http mcp --no-recipe --format json
+python vpp.py new-app my-assistant --components agent device --agent-tool --lan-page
+python vpp.py verify apps/my-assistant --call app_info --delivery-report dist/delivery.json
 ```
 
-## Quick Start via CLI
+`verify` checks MCP tool names and input/output schemas automatically. Only an explicit `--call` invokes a tool. Review `delivery` for verified behavior, gaps and archive details. On failure use `stage`, `code` and `hint` and withhold old artifacts.
 
-```bash
-# 1. Inspect environment & look up any capability/SDK API + recipe in one call
-python3 tools/cli/vpp_dev.py doctor
-python3 tools/cli/vpp_dev.py lookup bev depth ear_light
+The first `doctor` installs [hash-locked dependencies](sdk/requirements-studio.lock) in a reusable `.vpp/` environment using uv or Python venv and pip. No activation, separate SDK download, browser or WSL required. See the [agent guide](docs/agents/README.md) for offline setup and recovery.
 
-# 2. Scaffold a new app from a template
-python3 tools/cli/vpp_dev.py new-app my-assistant --template agent-mcp-app
-
-# 3. Static capability & contract check
-python3 tools/cli/vpp_dev.py check apps/my-assistant
-
-# 4. Run locally in the simulator & invoke an MCP tool
-python3 tools/cli/vpp_dev.py sim apps/my-assistant --call app_info --arguments '{}'
-
-# 5. Pack & validate .vbot
-python3 tools/cli/vpp_dev.py pack-app apps/my-assistant --output dist/my-assistant-1.0.0.vbot
-python3 tools/cli/vpp_dev.py validate dist/my-assistant-1.0.0.vbot
-```
+- Choose `--components agent` for conversation skills, `--components device` for on-robot programs, or both. Add `--agent-tool` and `--lan-page` only as needed.
+- `verify` checks the source, runs bounded simulation and available tests, packs and validates. The JSON `output` gives the path to `dist/my-assistant-1.0.0.vbot`. Agent-only projects have no Device process, so simulation is marked skipped. Add tests to assert the requested behavior.
+- For interactive debugging use `python vpp.py dev apps/my-assistant`. Windows x64 users can also extract the [offline bundle](docs/windows.md) and double-click the Studio launcher.
 
 ## Product SKUs & App Installation Methods
 
