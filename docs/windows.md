@@ -2,10 +2,12 @@
 
 English | [中文](windows.zh-CN.md)
 
+**[Download for Windows x64 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+
 ## Offline distribution
 
 1. Extract the entire `vbot-vpp-studio-windows-x64.zip` to a writable local directory. Keep all subdirectories including `runtime`. No administrator access, WSL, Docker, Git or system Python is required. The repository source ZIP omits the runtime.
-2. Double-click the Studio launcher or run `.\vpp.exe studio`. Keep the console open. If the browser does not open automatically, use the loopback URL printed there. Run diagnostics to check dependencies, simulator communication, image transfer, packaging and validation.
+2. Open the extracted `vbot-vpp-studio` folder and double-click **启动 VPP Studio.exe** or run `.\vpp.exe studio`. Keep the console open. If the browser does not open automatically, use the loopback URL printed there. Run diagnostics to check dependencies, simulator communication, image transfer, packaging and validation.
 3. Enter `photo-album` as the application ID. Select Agent for conversation skills, Device for on-robot Python, or both. Review the file tree and create the project. Open the entire workspace in your editor or coding agent. Edit files in `apps/photo-album`. To import an existing project, copy it to `apps/<app_id>` and refresh the list.
 4. For projects with Device, start simulation and open the debugger. If you included a LAN status page, change the simulated battery level and refresh the status endpoint in the app preview. For Agent alone, skip to the next step. Restart the simulation after edits. Only run trusted projects. Simulation and app tests execute code with your user privileges.
 5. Build and validate the app. Take the `.vbot` from `dist` and install through the Vbot mobile app. DEV and EDU owners may also use the device CLI. See [compatibility](compatibility.md).

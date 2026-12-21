@@ -4,6 +4,8 @@
 
 **An agent-native studio for designing, simulating, testing, and packaging VPP 1.0.0 robot applications.**
 
+**[Download for Windows x64 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+
 [Developer Guide](docs/guides/vpp-sdk-developer-guide.md) · [Tutorials](docs/tutorials/README.md) · [Examples](examples/README.md) · [Agent Quickstart](docs/agents/README.md) · [Local Simulator](simulator/README.md) · [Compatibility](docs/compatibility.md) · [SDK Setup](sdk/README.md) · [Contributing Standard](CONTRIBUTING.md) · [CNB Mirror (Mainland China)](https://cnb.cool/Vbot/vbot-vpp-studio)
 
 ## Give a coding agent the repository URL and a task
@@ -12,7 +14,17 @@
 
 An agent with terminal and file access can clone this repository and follow [AGENTS.md](AGENTS.md) to implement, simulate and package the app headlessly. The [CNB mirror](https://cnb.cool/Vbot/vbot-vpp-studio) works with the same instructions. With only a URL, the agent can check the environment and ask what to build.
 
-## Try it on Windows, Linux or macOS
+## Start on Windows with a double-click
+
+The offline bundle includes Python and the simulator dependencies. You do not need WSL2, Docker, Git or administrator access.
+
+1. Download `vbot-vpp-studio-windows-x64.zip` above. Right-click it, choose **Extract All**, and select a writable local folder. Keep the `runtime` folder in place. GitHub’s automatic `Source code` downloads omit the runtime.
+2. Open the extracted `vbot-vpp-studio` folder and double-click **启动 VPP Studio.exe**. Keep the console open while you use the workspace in your browser.
+3. Run diagnostics from the top bar, then create an app. Select Device to run a simulation, Agent to write conversation skills, or both. Choose **打包校验** (build and validate) and install the `.vbot` file from `dist` using the Vbot mobile app.
+
+[Windows setup and troubleshooting](docs/windows.md) · [Simulator debugger](simulator/web_preview/README.md)
+
+## Run from source on Windows, Linux or macOS
 
 Use the repository root on Windows, Linux and macOS. In the examples, use `python`, `python3` or Windows `py -3` for CPython 3.10–3.14. If only uv is available, use `uv run --no-project --python 3.13 vpp.py` in place of `python vpp.py`. In the Windows offline bundle use `.\vpp.exe`. Keep Device code compatible with Python 3.10.
 
@@ -33,7 +45,7 @@ The first `doctor` installs [hash-locked dependencies](sdk/requirements-studio.l
 
 - Choose `--components agent` for conversation skills, `--components device` for on-robot programs, or both. Add `--agent-tool` and `--lan-page` only as needed.
 - `verify` checks the source, runs bounded simulation and available tests, packs and validates. The JSON `output` gives the path to `dist/my-assistant-1.0.0.vbot`. Agent-only projects have no Device process, so simulation is marked skipped. Add tests to assert the requested behavior.
-- For interactive debugging use `python vpp.py dev apps/my-assistant`. Windows x64 users can also extract the [offline bundle](docs/windows.md) and double-click the Studio launcher.
+- For interactive debugging use `python vpp.py dev apps/my-assistant`.
 
 ## Product SKUs & App Installation Methods
 
