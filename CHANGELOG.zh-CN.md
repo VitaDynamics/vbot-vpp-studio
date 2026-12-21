@@ -9,6 +9,8 @@
 - 新增 Windows x64 离线包、浏览器工作区、`dev` 和 `build` 命令、本机 TCP 仿真与跨平台打包。详见 [Windows 使用指南](docs/windows.zh-CN.md)。
 - 对齐设备 HTTP 服务状态。工作区支持组合 Agent 与 Device、搜索工程和查看操作记录。调试台新增大头四足模型、3D 障碍物地图和事件筛选。
 - 设备屏幕改为 854×480 横屏，支持试放图片和切换轮播预览。工作区可查看日志、重启仿真、单独运行测试和定位安装包。
+- 在支持该功能的平台上，Device 应用默认使用设备本地时间。升级时请检查按日统计，移除重复添加的时差。
+- 新增 `system.power_state.v1`，通过 `robot.data.get` 读取快照，通过 `robot.system.watch_power_saving()` 订阅低功耗状态。`robot.system.set_power_saving(enabled)` 单独声明控制权限，配套更新模拟器和[示例](recipes/11-timezone-and-power/README.zh-CN.md)。
 
 ## 1.0.0 (2026-12-07)
 

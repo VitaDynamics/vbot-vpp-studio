@@ -148,7 +148,12 @@
             "get": "async def get(self, ctx: CallContext, *, ids: tuple[int, ...]=(), timeout_ms: int=2000)"
           }
         },
-        "System": {},
+        "System": {
+          "methods": {
+            "watch_power_saving": "def watch_power_saving(self) -> TypedSession[bool]",
+            "set_power_saving": "async def set_power_saving(self, enabled: bool) -> None"
+          }
+        },
         "SnapshotItem": {
           "fields": [
             "sample: m.Sample[T] | None",

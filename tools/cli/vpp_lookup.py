@@ -56,6 +56,8 @@ TOPIC_ALIASES: dict[str, list[str]] = {
     "speech": ["speech.events.v1"],
     "asr": ["speech.events.v1"],
     "wakeup": ["speech.events.v1"],
+    "power": ["system.power_state.v1", "system.power_control.v1"],
+    "power_saving": ["system.power_state.v1", "system.power_control.v1"],
     "firmware": ["system.firmware_version.motor.v1"],
     "motor": ["system.firmware_version.motor.v1"],
     "calibration": ["camera.left.calibration.v1", "camera.right.calibration.v1"],
@@ -101,6 +103,8 @@ CAP_TO_API: list[tuple[str, list[tuple[str, str]]]] = [
     ("input.touch.v1", [("device", "EventReader"), ("models", "TouchEvent")]),
     ("input.buttons.v1", [("device", "EventReader"), ("models", "ButtonEvent")]),
     ("speech.events.v1", [("device", "EventReader"), ("models", "SpeechEvent")]),
+    ("system.power_state.v1", [("device", "System")]),
+    ("system.power_control.v1", [("device", "System")]),
     ("system.firmware_version.motor.v1", [("device", "MotorFirmware"), ("models", "MotorFirmwareVersions"), ("models", "MotorVersion")]),
     ("camera.left.calibration.v1", [("device", "Calibration"), ("models", "CameraCalibration")]),
     ("camera.right.calibration.v1", [("device", "Calibration"), ("models", "CameraCalibration")]),
@@ -118,6 +122,12 @@ CAP_TO_API: list[tuple[str, list[tuple[str, str]]]] = [
 ]
 
 EXTRA_TOPICS: dict[str, dict[str, Any]] = {
+    "timezone": {
+        "guide_section": "3.18",
+        "recipe": "recipes/11-timezone-and-power/recipe.py",
+        "apis": [],
+        "note": "Device local time and zoneinfo use Python's standard library. No capability is required.",
+    },
     "mcp": {
         "guide_section": "3.13",
         "recipe": "recipes/07-internet-and-mcp-agent/recipe.py",
@@ -220,6 +230,7 @@ def list_topics_markdown() -> str:
         "3.15": "internet, network",
         "3.16": "vpu, codec",
         "3.17": "teleop, joystick",
+        "3.18": "power, power_saving, timezone",
     }
     def sec_key(s: str) -> tuple[int, int]:
         parts = s.split(".")
