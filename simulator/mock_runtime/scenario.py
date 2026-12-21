@@ -3,10 +3,44 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 from .host import MockVppHost
+
+
+class ScenarioAssertionError(ValueError):
+    """The simulated app did not satisfy a declared observation."""
+
+
+def _check_observations(host: MockVppHost, params: dict, step: int) -> None:
+    """Only compare declared fields. Never evaluate expressions or log expected text."""
+    if (not isinstance(params, dict) or not params
+            or params.keys() - {"counts", "last_speech_contains", "ready_called"}):
+        raise ValueError(f"Invalid scenario assertion at step {step}")
+    report = host.build_report()
+    if "ready_called" in params:
+        if type(params["ready_called"]) is not bool:
+            raise ValueError("Expected ready_called to be a boolean")
+        if report["ready_called"] != params["ready_called"]:
+            raise ScenarioAssertionError(f"Step {step}: ready_called mismatch")
+    if "counts" in params:
+        counts = params["counts"]
+        if not isinstance(counts, dict) or not counts:
+            raise ValueError("Expected non-empty counts")
+        for name, expected in counts.items():
+            if name not in report["counts"] or type(expected) is not int or expected < 0:
+                raise ValueError(f"Invalid counter or value at step {step}")
+            actual = report["counts"][name]
+            if actual != expected:
+                raise ScenarioAssertionError(f"Step {step}: {name} expected {expected}, got {actual}")
+    if "last_speech_contains" in params:
+        phrase = params["last_speech_contains"]
+        if not isinstance(phrase, str) or not phrase:
+            raise ValueError("Expected non-empty last_speech_contains")
+        if not host.audit.speeches or phrase not in host.audit.speeches[-1]["text"]:
+            raise ScenarioAssertionError(f"Step {step}: last speech did not match")
 
 
 def load_scenario(path: str | Path) -> dict[str, Any]:
@@ -32,8 +66,10 @@ async def run_scenario(
     executed: list[dict[str, Any]] = []
 
     elapsed_ms = 0.0
-    for step in steps:
+    for index, step in enumerate(steps, 1):
         at_ms = float(step.get("at_ms", elapsed_ms))
+        if not math.isfinite(at_ms) or at_ms < 0:
+            raise ValueError(f"Invalid time at step {index}")
         wait_ms = max(0.0, at_ms - elapsed_ms)
         if wait_ms > 0 and scale > 0:
             await asyncio.sleep((wait_ms / 1000.0) * scale)
@@ -41,7 +77,11 @@ async def run_scenario(
 
         action = str(step.get("action", ""))
         params = step.get("params", {}) or {}
-        if action == "battery":
+        if action == "assert":
+            _check_observations(host, params, index)
+            host.assertions_passed += 1
+            params = {"passed": True}
+        elif action == "battery":
             dev.set_battery(
                 soc_percent=float(params.get("soc_percent", 80.0)),
                 charge_state=str(params.get("charge_state", "IDLE")),

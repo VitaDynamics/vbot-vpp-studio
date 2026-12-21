@@ -994,7 +994,7 @@ class PlaylistPlayer:
 
 #### 规格与限制
 
-- **屏幕输出**：经平台隔离媒体服务预处理为 **480×854 JPEG**，在系统媒体显示层呈现。
+- **屏幕输出**：按用户观看方向设计 **854×480 横屏** 画面。设备媒体服务将其转换为 **480×854 JPEG** 面板帧。应用无需预旋转图片。
 - **格式与尺寸**：支持 **JPEG / PNG / GIF**（不支持 WebP / HEIC / AVIF / APNG，返回 `IMAGE_UNSUPPORTED`）。
   - 内存 `bytes` 上传：单张 ≤ **8 MiB**，同一 run 并发快照总量 ≤ **32 MiB**。
   - 文件路径（`/app/`、`/data/` 或 `UsbFileRef`）：单文件 ≤ **32 MiB**；解码像素 ≤ **24 MP**。
@@ -2376,7 +2376,9 @@ async def monitor_power(robot, on_change):
 
 ### 5.1 准备开发环境与安装 SDK
 
-推荐开发机环境：**Ubuntu 22.04（x86_64）+ CPython 3.10**。为保持 Git 仓库轻量，二进制安装包（`vbot_app_sdk-1.0.0-py3-none-any.whl` 与全部 30 个与设备运行库版本一致的离线依赖 `vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz`）统一发布在 **Releases（`v1.0.0`）** 中（同步镜像至腾讯 CNB），下载后可在断网环境完成隔离安装：
+在 Windows、Linux 或 macOS 源码仓库先运行 `python vpp.py doctor`，再运行 `python vpp.py verify apps/<app_id>`。详见 [Agent 指引](../agents/README.zh-CN.md)。Windows x64 也可使用 [Studio 离线包](../windows.zh-CN.md)，将 `python vpp.py` 换成 `.\vpp.exe`。以下是 Linux x86_64 离线安装步骤。
+
+离线安装示例环境：**Ubuntu 22.04（x86_64）+ CPython 3.10**。为保持 Git 仓库轻量，二进制安装包（`vbot_app_sdk-1.0.0-py3-none-any.whl` 与全部 30 个与设备运行库版本一致的离线依赖 `vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz`）统一发布在 **Releases（`v1.0.0`）** 中（同步镜像至腾讯 CNB），下载后可在断网环境完成隔离安装：
 
 ```bash
 # 1. 安装基础系统工具（可选 libflac8 / libzstd1 用于音频/资源压缩打包）
@@ -2412,7 +2414,7 @@ python tools/cli/vpp_dev.py doctor
 
 > **提示**：
 > - 若仅执行静态检查与打包校验（`tools/packager/vpp.py` 或 `vpp_dev.py check` / `pack-app` / `validate`），仅需 Python 3.10+ 标准库即可运行，无需安装第三方依赖。
-> - 若开发机可联网或使用非 x86_64 平台，可直接运行 `python -m pip install -r ./sdk/requirements-dev.lock`，并安装 Release 中的纯 Python 包 `vbot_app_sdk-1.0.0-py3-none-any.whl`。
+> - 跨平台源码依赖使用 `sdk/requirements-studio.lock`，下列示例中的 `python3 tools/cli/vpp_dev.py` 可替换为 `python vpp.py`。
 
 仓库核心目录结构如下：
 
@@ -2586,7 +2588,7 @@ sha256sum /userdata/vbot/vpp-packages/my-assistant-1.0.0.vbot
 1. **运动与交互仲裁边界**：动作（`actions.play`）、表情（`expression.show`）、耳灯（`ear_light.set`）与基础姿态/头部控制（`motion.stand` / `lie_down` / `head`）均经平台安全准入与优先级仲裁执行，单次操作持续预算上限为 600,000 ms，实际执行效果受设备当前姿态、充电状态、安全策略及系统高层内容约束。遥控输入（`robot.teleop.v1`）仅接收归一化摇杆量（`hypot(vx, vy) <= 1.0`、`|wz| <= 1.0`，死区 `0.12`，默认帧率上限 50 Hz / `burst=2`），要求设备已处于站立就绪态，与身体动作互斥，手机/手柄人工接管时立即终止会话且不自动恢复；接收端 200 ms 无帧归零、1 s 无帧断连、30 s 零值空闲释放，不保证物理停稳的硬实时上界。
 2. **音视频与屏幕媒体边界**：
    - **音频**：TTS 单次文本长度 1–80 字符；原始 PCM 会话固定为 16 kHz / 单声道 / s16LE（每帧 640 字节、20 ms）；音频文件播放支持 MP3 / FLAC / WAV，单曲最长 600 s，全机同一时刻仅输出一路 VPP 媒体，文件音量仅作用于当前 run。
-   - **屏幕**：支持 JPEG / PNG / GIF（内存上传单张 ≤ 8 MiB、单 run 快照总量 ≤ 32 MiB；文件来源 ≤ 32 MiB、解码像素 ≤ 24 MP；GIF 画布 ≤ 4096×4096、单轮 ≤ 1,000 帧且 ≤ 60 s）；轮播列表上限 1,000 项，转场时长 200–1,000 ms；画面在系统媒体层以 480×854 输出。
+   - **屏幕**：支持 JPEG / PNG / GIF（内存上传单张 ≤ 8 MiB、单 run 快照总量 ≤ 32 MiB；文件来源 ≤ 32 MiB、解码像素 ≤ 24 MP；GIF 画布 ≤ 4096×4096、单轮 ≤ 1,000 帧且 ≤ 60 s）；轮播列表上限 1,000 项，转场时长 200–1,000 ms；观看方向为 854×480 横屏，内部面板帧为 480×854。
    - **视频**：支持 MP4 / MOV / M4V 容器内的 8-bit 4:2:0 H.264 / H.265 Main，编码分辨率上限 1920×1080、输入 ≤ 30 fps、最长 600 s、屏幕输出 ≤ 25 fps；同一 run 内展示图片前须先停止当前视频。
 3. **存储、包体与数据采集边界**：
    - **应用安装包体**：`.vbot` 压缩包上限 **512 MiB**，解压后载荷上限 **1 GiB**、最多 **10,000 个文件**、单文件路径 ≤ **256 字符**、元数据文件（`manifest.json` / 索引 / 信封）≤ **1 MiB**。

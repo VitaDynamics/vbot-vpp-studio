@@ -42,6 +42,11 @@ def _load_recipe(slug: str):
 
 
 class MockRuntimeFullTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        # Avoid debug-mode traceback collection in timing-sensitive IOCP tests.
+        if sys.platform == "win32":
+            asyncio.get_running_loop().set_debug(False)
+
     async def test_capability_enforcement_blocks_undeclared(self):
         async with MockVppHost(capabilities={"robot.operations.v1"}, enforce_capabilities=True) as host:
             with self.assertRaises(AppError) as ctx_err:

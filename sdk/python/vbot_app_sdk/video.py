@@ -102,5 +102,5 @@ class Video:
             raise AppError("BAD_REQUEST", "Invalid video audio policy")
         options = _options(playback_id, fit, background, on_covered)
         options["playback_id"] = options.pop("content_id")
-        await self._call("play", {"source": _source(source), "audio": audio, **options})
+        await self._call("play", {"source": _source(source, self._robot.runtime), "audio": audio, **options})
         return VideoPlayback(self, options["playback_id"])

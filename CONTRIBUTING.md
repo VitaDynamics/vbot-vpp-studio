@@ -54,3 +54,15 @@ Also verify:
 - Every Python and JSON fenced code block in `docs/guides/vpp-sdk-developer-guide.md` parses without syntax errors.
 - Zero broken relative Markdown links across all `.md` files.
 - **When `sdk/python/vbot_app_sdk/*.py` changes**: rebuild `vbot_app_sdk-<ver>-py3-none-any.whl` (PEP 427 compliant with `RECORD`) and `SHA256SUMS.txt`, upload to the target GitHub Release, trigger `.github/workflows/sync-to-cnb.yml` to mirror Git + Release assets to Tencent CNB, and verify clean offline Python 3.10 venv installation (`sha256sum -c SHA256SUMS.txt` -> offline `pip install` -> `vpp_dev.py doctor` -> `vpp_dev.py test` with 0 skipped tests).
+
+## Windows x64
+
+To build the Windows x64 bundle, run the following in a clean committed checkout using Python 3.11 and network access. The result works offline. CI exercises the extracted ZIP on Windows and validates its app on Linux.
+
+```bash
+python -m pip install ziglang==0.14.1 zstandard==0.26.0
+python tools/windows/build.py --commit HEAD --cache ../studio-downloads
+python -m pip wheel --no-deps --wheel-dir dist ./sdk
+```
+
+The release builder reads source, dependency pins and launcher code from the selected commit. It ignores staged and unstaged edits and checks ZIP paths and source digests before publication. Distribute only reviewed artifacts. Keep the rest of dist local.

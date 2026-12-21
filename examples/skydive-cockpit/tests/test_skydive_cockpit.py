@@ -44,7 +44,7 @@ class SkydiveCockpitTest(unittest.TestCase):
                     status = r_st.json()
                     instance_id = status["instance_id"]
                     self.assertEqual(status["app_id"], "skydive-cockpit")
-                    self.assertEqual(status["route_state"], "registered")
+                    self.assertEqual(status["route_state"], "ready")
                     self.assertEqual(status["perception"]["posture"], "STANDING")
                     self.assertTrue(status["perception"]["video"]["ready"])
                     self.assertTrue(status["perception"]["video"]["codec"].startswith("hvc1."))

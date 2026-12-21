@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,47 +64,47 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
             self.assertRegex(guide, rf"(?m)^### {re.escape(cap['guide_section'])}\b")
 
         cli = [sys.executable, str(REPO_ROOT / "tools" / "cli" / "vpp_dev.py"), "lookup"]
-        p_list = subprocess.run(cli + ["--list"], capture_output=True, text=True, check=True)
+        p_list = subprocess.run(cli + ["--list"], capture_output=True, encoding="utf-8", check=True)
         self.assertLess(len(p_list.stdout), 4000)
         self.assertIn("perception.bev_map.v1", p_list.stdout)
 
-        p_bev = subprocess.run(cli + ["bev", "depth", "--format", "json"], capture_output=True, text=True, check=True)
+        p_bev = subprocess.run(cli + ["bev", "depth", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         res_bev = json.loads(p_bev.stdout)
         self.assertEqual({c["id"] for c in res_bev["capabilities"]}, {"perception.bev_map.v1", "perception.depth.v1"})
         self.assertIn("recipes/10-bev-map-and-depth-streams/recipe.py", res_bev["recipes"])
         api_syms = {a["symbol"] for a in res_bev["apis"]}
         self.assertTrue({"device.Vision", "models.BevMapFrame", "models.DepthFrame"} <= api_syms)
 
-        p_act = subprocess.run(cli + ["actions", "--format", "json"], capture_output=True, text=True, check=True)
+        p_act = subprocess.run(cli + ["actions", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         res_act = json.loads(p_act.stdout)
         total_presets = sum(len(v) for v in res_act["action_expression_presets"].values())
         self.assertEqual(total_presets, 22)
 
-        p_tel = subprocess.run(cli + ["teleop", "--with-guide"], capture_output=True, text=True, check=True)
+        p_tel = subprocess.run(cli + ["teleop", "--with-guide"], capture_output=True, encoding="utf-8", check=True)
         self.assertIn("### 3.17", p_tel.stdout)
         self.assertIn("recipes/09-teleop-joystick-control/recipe.py", p_tel.stdout)
 
-        power = subprocess.run(cli + ["power", "--format", "json"], capture_output=True, text=True, check=True)
+        power = subprocess.run(cli + ["power", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         info = json.loads(power.stdout)
         self.assertEqual({c["id"] for c in info["capabilities"]}, {"system.power_state.v1", "system.power_control.v1"})
         self.assertIn("device.System", {a["symbol"] for a in info["apis"]})
-        zone = subprocess.run(cli + ["timezone", "--format", "json"], capture_output=True, text=True, check=True)
+        zone = subprocess.run(cli + ["timezone", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         self.assertEqual(json.loads(zone.stdout)["capabilities"], [])
         self.assertIn("recipes/11-timezone-and-power/recipe.py", json.loads(zone.stdout)["recipes"])
 
-        p_err = subprocess.run(cli + ["errors", "--format", "json"], capture_output=True, text=True, check=True)
+        p_err = subprocess.run(cli + ["errors", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         self.assertIn("BAD_REQUEST", json.loads(p_err.stdout)["error_categories"]["arguments_and_protocol"])
 
-        p_man = subprocess.run(cli + ["manifest", "--format", "json"], capture_output=True, text=True, check=True)
+        p_man = subprocess.run(cli + ["manifest", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         man_json = json.loads(p_man.stdout)
         self.assertIn("templates/agent-mcp-app/manifest.json", man_json["recipes"])
         self.assertIn("512 MiB", man_json["extra_topics"]["manifest"])
 
-        p_lim = subprocess.run(cli + ["limits", "--with-guide"], capture_output=True, text=True, check=True)
+        p_lim = subprocess.run(cli + ["limits", "--with-guide"], capture_output=True, encoding="utf-8", check=True)
         self.assertIn("### 2.5", p_lim.stdout)
         self.assertIn("512 MiB", p_lim.stdout)
 
-        p_snap = subprocess.run(cli + ["status", "--format", "json"], capture_output=True, text=True, check=True)
+        p_snap = subprocess.run(cli + ["status", "--format", "json"], capture_output=True, encoding="utf-8", check=True)
         self.assertEqual(
             {c["id"] for c in json.loads(p_snap.stdout)["capabilities"]},
             {"sensor.bms_state.v1", "navigation.odometry.v1", "motion.state.v1"},
@@ -119,7 +120,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 proc = subprocess.run(
                     [sys.executable, str(REPO_ROOT / "tools" / "cli" / "vpp_dev.py"),
                      "new-app", app_id, "--template", template, "--output", str(app_dir)],
-                    capture_output=True, text=True, check=True,
+                    capture_output=True, encoding="utf-8", check=True,
                 )
                 self.assertTrue(json.loads(proc.stdout)["ok"])
 
@@ -147,7 +148,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 [sys.executable, vpp_dev, "new-app", "ext-sample", "--template", "agent-mcp-app", "--output", str(app_rel)],
                 cwd=str(ext_root),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 check=True,
             )
 
@@ -156,7 +157,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 [sys.executable, vpp_dev, "test-app", str(app_rel)],
                 cwd=str(ext_root),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
             )
             self.assertNotEqual(fail_empty.returncode, 0)
 
@@ -164,7 +165,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 [sys.executable, vpp_dev, "test-app", str(app_rel), "--allow-empty"],
                 cwd=str(ext_root),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 check=True,
             )
             self.assertTrue(json.loads(ok_empty.stdout)["skipped"])
@@ -187,7 +188,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 [sys.executable, vpp_dev, "test-app", str(app_rel)],
                 cwd=str(ext_root),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
             )
             self.assertEqual(run_tests.returncode, 0, run_tests.stdout + run_tests.stderr)
 
@@ -202,7 +203,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                     ],
                     cwd=str(ext_root),
                     capture_output=True,
-                    text=True,
+                    encoding="utf-8",
                 )
                 self.assertEqual(sim_proc.returncode, 0, sim_proc.stdout + sim_proc.stderr)
                 payload = json.loads(sim_proc.stdout)
@@ -366,6 +367,26 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
             self.assertTrue(any("exceeds 40-char .vbot limit" in e for e in res_fp["errors"]))
 
     @unittest.skipUnless(HAS_WEB_MCP_DEPS, "Install sdk/requirements-dev.lock to run real HTTP/MCP subprocess tests")
+    def test_unhealthy_http_backend_does_not_start_simulation(self):
+        async def run(app):
+            sim = SimAppProcess(app)
+            with self.assertRaisesRegex(RuntimeError, "SERVICE_NOT_READY"):
+                await sim.start()
+            self.assertTrue(sim.host.audit.ready_called)
+            self.assertEqual(sim.host.http_service_state("web"), "revoked")
+            self.assertIsNone(sim.gateway)
+            self.assertIsNotNone(sim.process.returncode)
+
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "unhealthy"
+            shutil.copytree(REPO_ROOT / "templates/device-web-app", app)
+            entry = app / "device/main.py"
+            source = entry.read_text(encoding="utf-8")
+            entry.write_text(source.replace("return HTMLResponse(", "return HTMLResponse(status_code=503, content="),
+                             encoding="utf-8")
+            asyncio.run(run(app))
+
+    @unittest.skipUnless(HAS_WEB_MCP_DEPS, "Install sdk/requirements-dev.lock to run real HTTP/MCP subprocess tests")
     def test_sim_app_process_runs_unmodified_templates(self):
         import httpx
 
@@ -381,7 +402,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                     self.assertEqual(r_st.status_code, 200)
                     body = r_st.json()
                     self.assertEqual(body["battery_soc"], 77.5)
-                    self.assertEqual(body["route_state"], "registered")
+                    self.assertEqual(body["route_state"], "ready")
 
                     # Also verify through simulated :9080 reverse-proxy gateway (/apps/device-web-app/web/)
                     r_gw_idx = await client.get(sim_web.gateway_url())
@@ -389,6 +410,10 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                     r_gw_st = await client.get(sim_web.gateway_url() + "api/status")
                     self.assertEqual(r_gw_st.status_code, 200)
                     self.assertEqual(r_gw_st.json()["battery_soc"], 77.5)
+                    self.assertEqual(r_gw_st.json()["route_state"], "ready")
+                    await sim_web.gateway.stop()
+                    state = await sim_web.host.runtime.service_state("web")
+                    self.assertEqual(state.state, "revoked")
 
             # 2. Run unmodified templates/agent-mcp-app & call real MCP tools
             async with SimAppProcess(REPO_ROOT / "templates" / "agent-mcp-app") as sim_mcp:
@@ -412,7 +437,7 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
     def test_sdk_source_lockfile_and_optional_release_wheels(self):
         src_dir = REPO_ROOT / "sdk" / "python" / "vbot_app_sdk"
         src_files = sorted(p.name for p in src_dir.glob("*.py"))
-        self.assertEqual(len(src_files), 13)
+        self.assertIn("_transport.py", src_files)
 
         lock_path = REPO_ROOT / "sdk" / "requirements-dev.lock"
         lock_packages = [
@@ -447,8 +472,8 @@ class TemplatesPackagerAndRunnerTest(unittest.TestCase):
                 self.assertEqual(len(wheel_files), 30, f"Expected 30 offline wheels, found {len(wheel_files)}")
 
     def test_all_readmes_are_bilingual_paired(self):
-        en_readmes = sorted(p for p in REPO_ROOT.rglob("README.md") if ".git" not in p.parts)
-        zh_readmes = sorted(p for p in REPO_ROOT.rglob("README.zh-CN.md") if ".git" not in p.parts)
+        en_readmes = sorted(p for p in REPO_ROOT.rglob("README.md") if not {".git", ".venv", "runtime"}.intersection(p.relative_to(REPO_ROOT).parts))
+        zh_readmes = sorted(p for p in REPO_ROOT.rglob("README.zh-CN.md") if not {".git", ".venv", "runtime"}.intersection(p.relative_to(REPO_ROOT).parts))
         self.assertGreaterEqual(len(en_readmes), 10)
         self.assertEqual(
             [p.parent for p in en_readmes],

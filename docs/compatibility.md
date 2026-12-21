@@ -2,6 +2,8 @@
 
 <p align="center">English | <a href="compatibility.zh-CN.md">中文</a></p>
 
+The [Windows x64 bundle](windows.md) uses CPython 3.13 on the workstation. It targets the same VPP 1.0.0 profiles and archive format as the Unix tools. S100 native helpers require AArch64 ELF binaries.
+
 ## SDK & Robot System Software Compatibility
 
 One VPP Python SDK version can remain compatible across multiple robot system software releases. When a new robot system version maintains compatibility with an existing SDK release, it is added directly to the table below:

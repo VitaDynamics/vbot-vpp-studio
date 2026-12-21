@@ -11,6 +11,7 @@ import struct
 import weakref
 import time
 
+from . import _transport
 from .runtime import AppError, CallContext
 
 _HEADER = struct.Struct("!4sIIII16sQQII")
@@ -76,8 +77,8 @@ class _EventChannel:
         async with self.lock:
             if self.writer is None or self.writer.is_closing():
                 handle = await self.robot.call("data.events_open", {}, CallContext.new(), timeout=5)
-                reader, writer = await asyncio.wait_for(asyncio.open_unix_connection(
-                    str(self.robot.runtime.data_socket), limit=_MAX_METADATA + _HEADER.size), 5)
+                reader, writer = await asyncio.wait_for(_transport.connect(
+                    self.robot.runtime, self.robot.runtime.data_socket, limit=_MAX_METADATA + _HEADER.size), 5)
                 try:
                     writer.write(json.dumps({"channel": "events", "credential": handle["credential"],
                                              "event_epoch": handle["event_epoch"]}).encode()+b"\n")
@@ -320,7 +321,7 @@ class ReceiveSession:
                 await self._channel.attach(self)
                 return self
             self.reader, self.writer = await asyncio.wait_for(
-                asyncio.open_unix_connection(str(self.robot.runtime.data_socket), limit=_MAX_METADATA + _HEADER.size), 5)
+                _transport.connect(self.robot.runtime, self.robot.runtime.data_socket, limit=_MAX_METADATA + _HEADER.size), 5)
             hello = {"stream_id": self.handle["stream_id"], "stream_epoch": self.handle["stream_epoch"],
                      "credential": self.handle["attach_credential"]}
             self.writer.write(json.dumps(hello, separators=(",", ":")).encode() + b"\n")

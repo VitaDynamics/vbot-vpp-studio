@@ -6,59 +6,34 @@
 
 [SDK 完整开发指南](docs/guides/vpp-sdk-developer-guide.md) · [实战教程](docs/tutorials/README.zh-CN.md) · [官方示例](examples/README.zh-CN.md) · [Coding Agent 使用指引](docs/agents/README.zh-CN.md) · [本地仿真器说明](simulator/README.zh-CN.md) · [版本兼容矩阵](docs/compatibility.zh-CN.md) · [SDK 离线安装说明](sdk/README.zh-CN.md) · [能力与文档维护规范](CONTRIBUTING.zh-CN.md) · [腾讯 CNB 国内镜像](https://cnb.cool/Vbot/vbot-vpp-studio)
 
-`vbot-vpp-studio` 面向 **VPP 1.0.0**（`vbot_app_sdk 1.0.0`，支持的机器人系统软件版本见[版本兼容矩阵](docs/compatibility.zh-CN.md)），提供从需求设计、编码实现、本地仿真验证到 `.vbot` 打包校验的全链路工具与 Agent 工作流：
+## 把仓库链接和需求发给 Coding Agent
 
-- **SDK 源码与 Release 离线依赖包（`sdk/` + Releases）**：仓库内提供完整 VPP 1.0.0 `vbot_app_sdk` 源码与 `sdk/requirements-dev.lock` 哈希锁定文件；预构建 `vbot_app_sdk-1.0.0-py3-none-any.whl` 与全部 30 个 Linux x86_64 / Python 3.10 离线依赖统一发布在 [GitHub Releases (`v1.0.0`)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.0.0) 与 [腾讯 CNB 镜像](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/tag/v1.0.0)，保持 Git 仓库轻量。
-- **机器可读事实源（`catalog/`、`schemas/`）**：全量能力目录、前置依赖、速率上限、SDK 精确签名索引与 JSON Schema，防止 Coding Agent 猜测或编造接口。
-- **Agent 任务工作流（`skills/`）**：自动适配 Codex / Claude Code / Cursor / Antigravity（通过 `.agents/skills` 与 `.claude/skills` 软链）。
-- **协议级本地仿真器（`simulator/mock_runtime/`、`simulator/fixtures/`）**：无需真机即可在开发机原生运行未经修改的 VPP 应用，内置标准测试素材，支持全量控制/媒体/U 盘/传感器/事件流与能力门禁校验。
-- **零依赖打包与静态检查器（`tools/`）**：纯 Python 3.10+ 标准库即可执行 `check`、`pack-app` 与 `validate`。
-- **官方模板、能力配方与实战示例（`templates/`、`recipes/`、`examples/`）**：覆盖纯 Device Web、Device+Agent MCP、纯 Skill 内容包、S100 硬件 VPU 编解码应用与完整实战教程——推荐体验 [10 分钟接入 OpenAI Skydive 具身驾驶舱实战教程](docs/tutorials/skydive-teleop-cockpit.zh-CN.md)（[`examples/skydive-cockpit`](examples/skydive-cockpit/)）。
+> 用 https://github.com/VitaDynamics/vbot-vpp-studio 给我做一个机器人电量看板，手机在局域网内能打开。请在本地仿真里改变电量，确认页面数据随之更新，再交付校验通过的 .vbot。
 
-## 用 Coding Agent 一句话开发 VPP 应用
+具备终端和文件读写能力的 Agent 可以直接克隆仓库，按 [AGENTS.md](AGENTS.md) 完成开发、无界面仿真和打包。国内可将链接换成 [腾讯 CNB 镜像](https://cnb.cool/Vbot/vbot-vpp-studio)。只提供链接时，Agent 先自检环境，等你说明要做的应用。
 
-在 Codex、Claude Code、Cursor 或 Antigravity 中打开本仓库，直接输入你的需求，例如：
+## 在 Windows、Linux、macOS 上试跑
 
-> 帮我开发一个 VPP 应用：在局域网网页上实时展示机器人电量和姿态状态，支持浏览 U 盘音乐和图片并在机器人屏幕上轮播；在本地模拟器跑通测试后，打包并校验生成 `.vbot` 安装包。
+Windows、Linux、macOS 都在仓库根目录运行。示例中的 `python` 可换成 `python3` 或 Windows 的 `py -3`，使用 CPython 3.10–3.14。只有 uv 时，将 `python vpp.py` 换成 `uv run --no-project --python 3.13 vpp.py`。Windows 离线包使用 `.\vpp.exe`。Device 代码保持兼容 Python 3.10。
 
-## 离线开发环境初始化（Python 3.10，通过 Release `v1.0.0`）
+没有 Python 和 uv 时，用 Windows PowerShell 的 `.\tools\bootstrap.ps1 doctor` 或 Linux、macOS 的 `sh tools/bootstrap.sh doctor`。后续命令沿用相同前缀。首次需要联网，脚本校验 uv 并将工具和 Python 安装到仓库的 `.vpp/`。
 
-仅执行静态检查与打包校验（`check` / `pack-app` / `validate`）只需 Python 3.10+ 标准库；如需在本地仿真器中运行 MCP / LAN HTTP 应用或执行全量测试套件，请从 [腾讯 CNB 镜像](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/tag/v1.0.0) 或 [GitHub Release `v1.0.0`](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.0.0) 下载离线安装包并安装（详见 [`sdk/README.zh-CN.md`](sdk/README.zh-CN.md)）：
+下面创建一个示例工程，同时验证局域网页面和 Agent 工具。已有工程跳过创建，按实际契约调整或移除 `--call app_info`。
 
-```bash
-mkdir -p sdk/dist sdk/wheels
-for f in vbot_app_sdk-1.0.0-py3-none-any.whl vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz SHA256SUMS.txt; do
-  curl -fSL "https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.0.0/${f}" -o "sdk/dist/${f}"
-done
-(cd sdk/dist && sha256sum -c SHA256SUMS.txt)
-tar -xzf sdk/dist/vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz -C sdk/wheels
-
-python3.10 -m venv .venv
-source .venv/bin/activate
-python -m pip install --no-index --find-links ./sdk/wheels --require-hashes -r ./sdk/requirements-dev.lock
-python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
+```sh
+python vpp.py doctor
+python vpp.py lookup http mcp --no-recipe --format json
+python vpp.py new-app my-assistant --components agent device --agent-tool --lan-page
+python vpp.py verify apps/my-assistant --call app_info --delivery-report dist/delivery.json
 ```
 
-## 命令行快速上手
+`verify` 自动核对 MCP 工具名和输入输出结构。仅显式指定 `--call` 才会执行工具。成功后查看 `delivery` 中的已验证项、未验证项和安装包摘要。失败时按 `stage`、`code` 和 `hint` 处理，避免交付旧包。
 
-```bash
-# 1. 环境自检与单命令精准查接口/能力上限/范例代码
-python3 tools/cli/vpp_dev.py doctor
-python3 tools/cli/vpp_dev.py lookup bev depth ear_light
+首次 `doctor` 用 uv 或 Python 自带的 venv 和 pip，按 [跨平台锁文件](sdk/requirements-studio.lock) 下载依赖到 `.vpp/`，后续直接复用。无需激活环境、下载 SDK、使用 WSL 或启动浏览器。[Agent 指引](docs/agents/README.zh-CN.md) 说明离线方式和失败处理。
 
-# 2. 基于模板初始化应用（可选: agent-mcp-app | device-web-app | skill-only-app | vpu-codec-app）
-python3 tools/cli/vpp_dev.py new-app my-assistant --template agent-mcp-app
-
-# 3. 静态门禁检查（清单、依赖、Capability 漏配、Skill 与 MCP 契约）
-python3 tools/cli/vpp_dev.py check apps/my-assistant
-
-# 4. 在本地模拟器运行应用并调用一个 MCP 工具验证
-python3 tools/cli/vpp_dev.py sim apps/my-assistant --call app_info --arguments '{}'
-
-# 5. 打包并校验 .vbot
-python3 tools/cli/vpp_dev.py pack-app apps/my-assistant --output dist/my-assistant-1.0.0.vbot
-python3 tools/cli/vpp_dev.py validate dist/my-assistant-1.0.0.vbot
-```
+- 根据需求选 `--components agent`（对话技能）、`--components device`（设备程序）或两者。按需增加 `--agent-tool` 和 `--lan-page`。
+- `verify` 自动静态检查、限时仿真、运行已有测试、打包并校验。成功后从 JSON 的 `output` 获取 `dist/my-assistant-1.0.0.vbot` 路径。仅 Agent 的工程没有设备进程，仿真标记为跳过。业务行为需要单独编写断言。
+- 想手动调试时，运行 `python vpp.py dev apps/my-assistant`。Windows x64 也可完整解压[离线包](docs/windows.zh-CN.md)后双击 **启动 VPP Studio.exe**。
 
 ## 产品版本（SKU）与安装方式说明
 

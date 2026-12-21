@@ -5,6 +5,8 @@ description: Build VPP applications that declare codec.vpu.v1 and components.dev
 
 # S100 Hardware VPU Codec (`codec.vpu.v1`)
 
+Use the launcher selected in `vpp-workspace-setup` for all `python vpp.py` commands. Keep Device code compatible with Python 3.10.
+
 1. **Manifest requirements**:
    - Declare `"codec.vpu.v1"` in `required_capabilities` or `optional_capabilities` (plus `"device.streams.v1"` and target `"camera.{left|right}.video.h265[.half|.quarter].v1"` when decoding live camera video).
    - Set `"limits": {"resource_profile": "perception-small-v1"}`.

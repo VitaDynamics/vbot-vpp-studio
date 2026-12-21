@@ -5,6 +5,7 @@ import base64
 from dataclasses import asdict, dataclass
 from pathlib import Path
 import uuid
+from . import _transport
 from .runtime import AppError, CallContext
 
 
@@ -216,7 +217,7 @@ async def play_file(robot, source: str | Path | UsbFileRef, *, playback_id: str 
 
 
 async def _start_file(robot, source, playback_id, after):
-    reference = asdict(source) if isinstance(source, UsbFileRef) else {"kind": "app", "path": str(source)}
+    reference = asdict(source) if isinstance(source, UsbFileRef) else {"kind": "app", "path": _transport.media_path(robot.runtime, source)}
     identity = playback_id or uuid.uuid4().hex
     if len(identity) != 32 or any(c not in "0123456789abcdef" for c in identity):
         raise AppError("BAD_REQUEST", "playback_id must be a 32-character hexadecimal identity")

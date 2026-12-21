@@ -18,6 +18,8 @@ import zipfile
 import zlib
 from contextlib import contextmanager
 
+from privacy import is_private
+from file_ops import filesystem_path, is_link, is_reserved, open_source, publish
 from capability_rules import BY_ID, HTTP, HTTP_STATE, SPEC_VERSION
 from resource_codec import TransportError, check_envelope, encode as encode_transport, import_resource, restore
 
@@ -49,7 +51,6 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _INDEX = "build/files.json"
 _ROOTS = {"manifest.json", "device", "agent", "contracts", "resources", "config", "build"}
 _OMIT_ROOTS = {".git", ".venv", "dev", "tests"}
-_PRIVATE_NAMES = {".env", "runtime.json", "mcp-credential", "id_rsa", "id_ed25519"}
 
 
 def _unique_object(pairs: list) -> dict:
@@ -144,6 +145,8 @@ def _path(value: str, limits: Limits) -> str:
         raise PackageError(f"unsafe package path: {value!r}")
     if any(part in ("", ".", "..") for part in value.split("/")):
         raise PackageError(f"unsafe package path: {value!r}")
+    if os.name == "nt" and any(is_reserved(part) for part in value.split("/")):
+        raise PackageError(f"unsupported Windows filename: {value!r}")
     return value
 
 
@@ -309,7 +312,7 @@ def _manifest(root: Path, files: set[str], limits: Limits) -> dict:
             if not device or service != {"protocol": "http", "exposure": "lan"}:
                 raise PackageError("unsupported public service")
     if device:
-        requirements = [line.strip() for line in (root / device["dependencies"]).read_text().splitlines()
+        requirements = [line.strip() for line in (root / device["dependencies"]).read_text(encoding="utf-8").splitlines()
                         if line.strip() and not line.lstrip().startswith("#")]
         if requirements != (["mcp==1.30.0"] if mcp else []):
             raise PackageError("unsupported application dependencies for the current runtime profile")
@@ -379,7 +382,7 @@ def _extract(payload: Path, destination: Path, limits: Limits) -> ValidatedPacka
                 raise PackageError(f"invalid file size: {name}")
             if name.split("/", 1)[0] not in _ROOTS:
                 raise PackageError(f"unsupported payload root: {name}")
-            if any(part in _PRIVATE_NAMES or part == "__pycache__"
+            if any(is_private(part) or part == "__pycache__"
                    or part.endswith(".pyc") for part in name.split("/")):
                 raise PackageError(f"runtime/private file cannot be packaged: {name}")
             unpacked += member.size
@@ -419,12 +422,12 @@ def _extract(payload: Path, destination: Path, limits: Limits) -> ValidatedPacka
 @contextmanager
 def staged_package(package: Path, limits: Limits = Limits(), *, parent: Path | None = None):
     """Yield validated content in private scratch space; caller may atomically move it."""
-    package = Path(package)
+    package = filesystem_path(Path(package).absolute())
     if package.stat().st_size > limits.archive_bytes:
         raise PackageError("package size limit exceeded")
     try:
         with tempfile.TemporaryDirectory(prefix="vpp-validate-", dir=parent) as scratch:
-            root = Path(scratch)
+            root = filesystem_path(Path(scratch))
             payload = root / "payload.tar"
             with _outer(package, limits) as archive:
                 names = archive.namelist()
@@ -491,7 +494,7 @@ def _snapshot(source: Path, destination: Path, limits: Limits) -> None:
             dirs[:] = sorted(name for name in dirs if name not in _OMIT_ROOTS)
         for name in dirs:
             path = Path(directory) / name
-            if path.is_symlink():
+            if is_link(path):
                 raise PackageError(f"symbolic directory link: {path}")
         dirs[:] = sorted(name for name in dirs if name != "__pycache__")
         for name in sorted(names):
@@ -502,12 +505,12 @@ def _snapshot(source: Path, destination: Path, limits: Limits) -> None:
             _path(package_path, limits)
             if package_path.split("/", 1)[0] not in _ROOTS:
                 raise PackageError(f"unsupported source root: {package_path}")
-            if name in _PRIVATE_NAMES or name.endswith(".pyc"):
+            if any(is_private(part) for part in package_path.split("/")) or name.endswith(".pyc"):
                 raise PackageError(f"runtime/private file cannot be packaged: {package_path}")
             mode = original.lstat().st_mode
             if not stat.S_ISREG(mode) or mode & 0o7000:
                 raise PackageError(f"unsupported source file: {package_path}")
-            fd = os.open(original, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            fd = open_source(original)
             try:
                 if not stat.S_ISREG(os.fstat(fd).st_mode):
                     raise PackageError(f"source changed type: {package_path}")
@@ -524,14 +527,17 @@ def _snapshot(source: Path, destination: Path, limits: Limits) -> None:
 
 
 def pack(source: Path, output: Path, limits: Limits = Limits(), *,
-         resource_compression: str = "none", resource_codecs: dict | None = None,
+         overwrite: bool = False, resource_compression: str = "none", resource_codecs: dict | None = None,
          resource_inputs: dict | None = None) -> ValidatedPackage:
-    """Snapshot, validate and publish deterministically, without overwriting output."""
-    source, output = Path(source).resolve(), Path(output).absolute()
+    """Snapshot, validate and publish deterministically. Overwriting is opt-in."""
+    source = Path(source).resolve()
+    output = Path(output)
+    output = output.parent.resolve() / output.name
     if not source.is_dir():
         raise PackageError("source must be a directory")
     if output.is_relative_to(source):
         raise PackageError("output must be outside the source directory")
+    source, output = filesystem_path(source), filesystem_path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".vpp-pack-", dir=output.parent) as scratch:
         root = Path(scratch)
@@ -546,12 +552,14 @@ def pack(source: Path, output: Path, limits: Limits = Limits(), *,
         for name, spec in (resource_inputs or {}).items():
             if not isinstance(name, str) or _path(name, limits) != name or not name.startswith("resources/"):
                 raise PackageError("resource input must target resources/")
+            if any(is_private(part) for part in name.split("/")):
+                raise PackageError(f"runtime/private file cannot be packaged: {name}")
             _shape(spec, {"source", "codec"}, {"member"}, "resource input")
             if not isinstance(spec["source"], str) or not isinstance(spec["codec"], str):
                 raise PackageError("invalid resource input")
             original = Path(spec["source"])
             if not original.is_absolute():original = source / original
-            if original.resolve().is_relative_to(source):
+            if filesystem_path(original.resolve()).is_relative_to(source):
                 raise PackageError("compressed build inputs must be outside the App source tree")
             target = snapshot / name
             previous_size = target.stat().st_size if target.is_file() else 0
@@ -583,7 +591,7 @@ def pack(source: Path, output: Path, limits: Limits = Limits(), *,
         (snapshot / _INDEX).write_bytes(_encode(index))
         payload = root / "payload.tar"
         with tarfile.open(payload, "w", format=tarfile.USTAR_FORMAT) as archive:
-            for path in sorted(path for path in snapshot.rglob("*") if path.is_file()):
+            for path in sorted(files + [snapshot / _INDEX], key=lambda item: item.relative_to(snapshot).parts):
                 info = tarfile.TarInfo(path.relative_to(snapshot).as_posix())
                 info.size = path.stat().st_size
                 info.mode = 0o644
@@ -607,22 +615,18 @@ def pack(source: Path, output: Path, limits: Limits = Limits(), *,
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED,
                              compresslevel=9) as archive:
             info = zipfile.ZipInfo("envelope.json", (1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
             info.external_attr = (stat.S_IFREG | 0o644) << 16
             archive.writestr(info, _encode(envelope), compress_type=archive.compression,
                              compresslevel=archive.compresslevel)
             # A filename applies ZipFile's compression level and a fixed epoch;
             # an explicit ZipInfo would otherwise default to stored entries.
             member = "payload.bin" if resources else "payload.tar"
-            with archive.open(member, "w", force_zip64=True) as target, payload.open("rb") as stream:
+            # Payloads are capped at 1 GiB. Forced ZIP64 headers vary across Python versions.
+            with archive.open(member, "w") as target, payload.open("rb") as stream:
                 shutil.copyfileobj(stream, target)
+            archive.getinfo(member).create_system = 3
             archive.getinfo(member).external_attr = (stat.S_IFREG | 0o644) << 16
         result = validate(temporary, limits, parent=root)
-        with temporary.open("rb") as stream:
-            os.fsync(stream.fileno())
-        os.link(temporary, output)
-        directory = os.open(output.parent, os.O_DIRECTORY)
-        try:
-            os.fsync(directory)
-        finally:
-            os.close(directory)
+        publish(temporary, output, overwrite=overwrite)
         return result

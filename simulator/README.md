@@ -4,6 +4,8 @@
 
 Run and test **unmodified** VPP 1.0.0 applications locally on your workstation without a physical robot.
 
+The [Windows bundle](../docs/windows.md) uses authenticated loopback TCP for all eight channels, with bounded binary image uploads. Unix hosts default to Unix sockets and descriptor passing. To test the alternate transport on Unix, set `VPP_SIM_TRANSPORT=tcp`. The simulator starts unmodified apps through an explicit child bootstrap. Real device IPC is unchanged.
+
 ## Core Capabilities (Phase 1 & Phase 2 Complete)
 
 1. **Protocol-Faithful Host Emulation (`MockVppHost`)**:
@@ -18,29 +20,35 @@ Run and test **unmodified** VPP 1.0.0 applications locally on your workstation w
    - Automatically injects the simulated runtime environment so real apps call `Runtime.from_env()` unchanged.
    - Exposes LAN HTTP apps through a local reverse-proxy gateway (`sim.gateway_url()`) that strips `/apps/<app_id>/<service>/`, probes `GET /` (`< 500`), streams SSE transparently, returns `503` when unready, and returns `404` for buggy root-absolute `/api/...` frontend calls.
    - Detects internal MCP readiness automatically and supports one-shot CLI MCP tool invocations with structured JSON output.
+   - For a launched application, `runtime.service_state(name).state` stays `preparing` until the gateway probe succeeds. It then becomes `ready`, and becomes `revoked` when the route is withdrawn. A failed startup probe raises `SERVICE_NOT_READY`. A standalone `MockVppHost` with no gateway uses `runtime.ready()` as the readiness signal.
 3. **Offline Visual Debugger (`simulator/web_preview/`, `--ui`)**:
-   - Pure-stdlib browser debugger showing the live 480×854 virtual screen, RGB ear-light visualizer, active action/expression/head/TTS subtitles, 128×128 BEV occupancy heatmap, 2D odometry/teleop trajectory, interactive event/fault injection controls, and live SSE audit timeline.
+   - Pure-stdlib browser debugger showing the live 854×480 virtual screen, RGB ear-light visualizer, active action/expression/head/TTS subtitles, 3D obstacle map from the 128×128 BEV grid, 2D odometry/teleop trajectory, interactive event/fault injection controls, and live SSE audit timeline.
 4. **Declarative Scenario Replay & Structured Reports (`simulator/scenarios/`, `--scenario`, `--report`)**:
    - Replay reproducible multi-sensor timelines (low battery, approaching obstacles, depth calibration loss, teleop preemption) and write structured JSON audit reports for CI and Coding Agent assertions.
 
-## Environment Setup (Offline Install via Release `v1.0.0`)
+## Headless simulation
 
-Before running MCP / LAN Web apps locally, download the offline dependency bundle and SDK wheel from [GitHub Release `v1.0.0`](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.0.0) or the [Tencent CNB Mirror](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/tag/v1.0.0) (Linux x86_64 / Python 3.10; see [`sdk/README.md`](../sdk/README.md)):
+On Windows, Linux and macOS, run `python vpp.py doctor` from the checkout root. Use `python vpp.py verify apps/my-app --report dist/audit.json` for automated checks or `python vpp.py sim apps/my-app --duration 2` for simulation alone. Long temporary paths automatically select loopback TCP by default. See [setup](../skills/vpp-workspace-setup/SKILL.md).
 
-```bash
-mkdir -p sdk/dist sdk/wheels
-gh release download v1.0.0 -R VitaDynamics/vbot-vpp-studio -D sdk/dist \
-  -p 'vbot_app_sdk-1.0.0-py3-none-any.whl' \
-  -p 'vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz' \
-  -p 'SHA256SUMS.txt'
-(cd sdk/dist && sha256sum -c SHA256SUMS.txt)
-tar -xzf sdk/dist/vpp-offline-wheels-1.0.0-py310-linux-x86_64.tar.gz -C sdk/wheels
+## Scenario assertions and reports
 
-python3.10 -m venv .venv
-source .venv/bin/activate
-python -m pip install --no-index --find-links ./sdk/wheels --require-hashes -r ./sdk/requirements-dev.lock
-python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-none-any.whl
+Simulation and app tests use separate temporary project copies. Relative writes disappear with each copy. Code still runs with the current user's privileges, so only run trusted apps.
+
+For an app that speaks a Chinese battery warning exactly once, save this scenario as `low.json`. The assertions check cumulative requests and the latest utterance at two points in time. Audible playback needs separate device verification.
+
+```json
+{
+  "steps": [
+    {"at_ms": 0, "action": "battery", "params": {"soc_percent": 15}},
+    {"at_ms": 1500, "action": "assert", "params": {"counts": {"speeches": 1}, "last_speech_contains": "电量"}},
+    {"at_ms": 3000, "action": "assert", "params": {"counts": {"speeches": 1}}}
+  ]
+}
 ```
+
+Run `python vpp.py verify apps/my-app --scenario low.json --report dist/audit.json`. Assertions support `ready_called`, nonnegative integers in `counts` and `last_speech_contains`. A mismatch stops packaging. Choose timings suitable for the app.
+
+The default summary includes app ID, version, readiness, counts and the number of assertions passed. Use `--detailed-report` only when raw speech, operation parameters and events are needed. Local tool responses and test logs may contain personal information. Save reports outside the project. You can reuse a Studio report path. Scenarios and unrelated JSON are protected.
 
 ## Directory Layout
 
@@ -56,13 +64,13 @@ python -m pip install --no-index --no-deps ./sdk/dist/vbot_app_sdk-1.0.0-py3-non
 
 ```bash
 # Run a LAN Web or MCP app with visual debugger & built-in fixtures mounted as virtual USB
-python3 tools/cli/vpp_dev.py sim apps/my-app --usb-dir ./simulator/fixtures --ui
+python vpp.py sim apps/my-app --usb-dir ./simulator/fixtures --ui
 
 # Replay a deterministic scenario and export a structured JSON audit report
-python3 tools/cli/vpp_dev.py sim apps/my-app \
+python vpp.py sim apps/my-app \
   --scenario simulator/scenarios/low_battery_and_interrupt.json \
   --stream-hz 5 --report /tmp/sim-report.json
 
 # Launch an MCP app and invoke a tool directly
-python3 tools/cli/vpp_dev.py sim apps/my-assistant --call light_start --arguments '{"red":40,"green":160,"blue":255,"duration_ms":3000}'
+python vpp.py sim apps/my-assistant --call light_start --arguments '{"red":40,"green":160,"blue":255,"duration_ms":3000}'
 ```

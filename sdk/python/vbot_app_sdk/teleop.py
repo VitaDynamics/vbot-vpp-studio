@@ -5,6 +5,7 @@ import json
 import math
 import struct
 import time
+from . import _transport
 from .broker import _with_timeout
 from .runtime import AppError
 
@@ -106,7 +107,7 @@ class TeleopSession:
                     or max_hz < _MIN_MAX_HZ - 1e-7 or max_hz > _DEFAULT_MAX_HZ + 1e-7):
                 raise AppError("BROKER_PROTOCOL", "invalid teleop max_hz limit")
             endpoint = self.robot.runtime.broker_socket.with_name("teleop.sock")
-            self._reader, self._writer = await asyncio.open_unix_connection(str(endpoint))
+            self._reader, self._writer = await _transport.connect(self.robot.runtime, endpoint)
             envelope = {"broker_api_version": 2, "run_id": self.robot.runtime.run_id,
                         "invocation_id": self.ctx.invocation_id, "method": "teleop.attach",
                         "params": {"teleop_id": self.teleop_id}}

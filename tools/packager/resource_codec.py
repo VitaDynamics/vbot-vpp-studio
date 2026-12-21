@@ -13,6 +13,9 @@ import struct
 import sys
 import tarfile
 import zipfile
+from pathlib import Path
+
+from file_ops import open_source
 
 
 class TransportError(ValueError):
@@ -69,7 +72,11 @@ class Writer:
 
 
 def _library(name):
-    path = ctypes.util.find_library(name)
+    if os.name == "nt":
+        dll = Path(__file__).resolve().parents[2] / "runtime" / "native" / f"lib{name}.dll"
+        path = str(dll) if dll.is_file() else None
+    else:
+        path = ctypes.util.find_library(name)
     require(path is not None, f"build host requires lib{name}")
     try:
         return c.CDLL(path)
@@ -328,7 +335,7 @@ def import_resource(source, target, codec, limit, member=None):
     """Import an explicitly declared build input; compressed assets are not guessed."""
     require(codec in ("none", "zip", "zstd"), "unsupported resource input codec")
     require(member is None or codec == "zip" and isinstance(member, str), "member requires ZIP input")
-    fd = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    fd = open_source(source)
     try:
         info = os.fstat(fd)
         require(stat.S_ISREG(info.st_mode) and info.st_size <= 512 * 1024 * 1024, "invalid resource input file")
@@ -496,8 +503,9 @@ def encode(payload, transport, policy, overrides):
                         _zstd_stream(stream, destination, encode=True)
                 elif codec == "zip":
                     with zipfile.ZipFile(packed, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-                        with z.open("data", "w", force_zip64=True) as destination, raw.open("rb") as stream:
+                        with z.open("data", "w") as destination, raw.open("rb") as stream:
                             shutil.copyfileobj(stream, destination, 65536)
+                        z.getinfo("data").create_system = 3
                 else:
                     raise TransportError("unsupported resource codec")
                 # Automatic policy never increases transfer size.

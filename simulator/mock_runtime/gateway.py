@@ -24,6 +24,11 @@ class GatewayRoute:
     backend_port: int
     state: str = "pending"  # "pending" | "registered" | "stopped"
 
+    @property
+    def service_state(self) -> str:
+        """Translate internal proxy states to runtime.service_state wire values."""
+        return {"pending": "preparing", "registered": "ready", "stopped": "revoked"}[self.state]
+
 
 class SimHttpGateway:
     """Pure-stdlib asyncio HTTP/1.1 reverse proxy emulating the device :9080 gateway."""
@@ -33,6 +38,7 @@ class SimHttpGateway:
         self._requested_port = port
         self.port: int = 0
         self._server: asyncio.AbstractServer | None = None
+        self._clients: dict[asyncio.Task, asyncio.StreamWriter] = {}
         self._routes: dict[str, GatewayRoute] = {}  # base_path -> GatewayRoute
 
     def register_route(
@@ -67,7 +73,7 @@ class SimHttpGateway:
     async def probe_route(self, base_path: str, *, timeout: float = 2.0) -> bool:
         """Probe backend GET / and mark route registered if HTTP status < 500."""
         route = self._routes.get(base_path)
-        if route is None:
+        if route is None or route.state == "stopped":
             return False
         try:
             reader, writer = await asyncio.wait_for(
@@ -84,7 +90,9 @@ class SimHttpGateway:
                 await writer.drain()
                 status_line = await asyncio.wait_for(reader.readline(), timeout=timeout)
                 parts = status_line.decode("latin1", errors="replace").split()
-                if len(parts) >= 2 and parts[1].isdigit() and int(parts[1]) < 500:
+                if (len(parts) >= 2 and parts[0].startswith("HTTP/") and parts[1].isdigit()
+                        and 100 <= int(parts[1]) < 500 and route.state != "stopped"
+                        and self._routes.get(base_path) is route):
                     route.state = "registered"
                     return True
             finally:
@@ -99,17 +107,32 @@ class SimHttpGateway:
 
     async def start(self) -> "SimHttpGateway":
         self._server = await asyncio.start_server(
-            self._handle_client, self.host, self._requested_port
+            self._accept, self.host, self._requested_port
         )
         sock = self._server.sockets[0]
         self.port = int(sock.getsockname()[1])
         return self
+
+    def _accept(self, reader, writer):
+        if self._server is None or not self._server.is_serving():
+            writer.close()
+            return
+        task = asyncio.create_task(self._handle_client(reader, writer))
+        self._clients[task] = writer
+        task.add_done_callback(self._clients.pop)
 
     async def stop(self) -> None:
         for route in self._routes.values():
             route.state = "stopped"
         if self._server is not None:
             self._server.close()
+            clients = dict(self._clients)
+            # A cancelled handler may never start, or be awaiting backend cleanup.
+            # Close the accepted socket before cancellation so wait_closed can finish.
+            for task, writer in clients.items():
+                writer.close()
+                task.cancel()
+            await asyncio.gather(*clients, return_exceptions=True)
             try:
                 await self._server.wait_closed()
             except OSError:

@@ -19,7 +19,7 @@ class WebPreviewServer:
     - GET /api/bev            : Current 128x128 BEV uint8 grid (base64) + geometry
     - GET /api/depth          : Current depth summary (center mm, calibration state)
     - GET /api/screen/current : Latest displayed image bytes (JPEG/PNG/GIF) or 204
-    - GET /api/report         : Full structured audit report JSON
+    - GET /api/report         : Summary report without speech or event payloads
     - GET /api/stream         : Server-Sent Events (SSE) live state & timeline push
     - POST /api/inject        : Trigger virtual sensor/event/fault injections live
     """
@@ -38,8 +38,16 @@ class WebPreviewServer:
         self.port: int = 0
         self.gateway_urls: dict[str, str] = dict(gateway_urls or {})
         self._server: asyncio.AbstractServer | None = None
+        self._clients: dict[asyncio.Task, asyncio.StreamWriter] = {}
         self._sse_queues: set[asyncio.Queue[dict[str, Any]]] = set()
-        self._html_bytes: bytes = (Path(__file__).resolve().parent / "index.html").read_bytes()
+        self._assets = {
+            "/" + name: ((Path(__file__).parent / name).read_bytes(), mime + "; charset=utf-8")
+            for name, mime in (("index.html", "text/html"), ("debugger.js", "text/javascript"),
+                               ("scene.js", "text/javascript"), ("debugger.css", "text/css"))
+        }
+        self._assets["/babo.mesh"] = (Path(__file__).with_name("babo.mesh").read_bytes(),
+                                      "application/octet-stream")
+        self._assets["/"] = self._assets["/index.html"]
         self._default_depth_cal_backup = host.device.default_depth_calibration
 
     @property
@@ -58,13 +66,33 @@ class WebPreviewServer:
             except asyncio.QueueFull:
                 pass
 
+    def switch_run(self, host: MockVppHost, gateway_urls: dict[str, str]) -> None:
+        """Keep open debugger tabs and their SSE connections across a Studio restart."""
+        self.vpp_host.audit.unregister_listener(self._on_audit_event)
+        self.vpp_host = host
+        self.gateway_urls = gateway_urls
+        self._default_depth_cal_backup = host.device.default_depth_calibration
+        host.audit.register_listener(self._on_audit_event)
+        for queue in self._sse_queues:
+            while not queue.empty():
+                queue.get_nowait()
+        self._on_audit_event({"kind": "runtime", "summary": "应用已重启"})
+
     async def start(self) -> "WebPreviewServer":
         self.vpp_host.audit.register_listener(self._on_audit_event)
         self._server = await asyncio.start_server(
-            self._handle_client, self.bind_host, self._requested_port
+            self._accept, self.bind_host, self._requested_port
         )
         self.port = int(self._server.sockets[0].getsockname()[1])
         return self
+
+    def _accept(self, reader, writer):
+        if self._server is None or not self._server.is_serving():
+            writer.close()
+            return
+        task = asyncio.create_task(self._handle_client(reader, writer))
+        self._clients[task] = writer
+        task.add_done_callback(self._clients.pop)
 
     async def stop(self) -> None:
         self.vpp_host.audit.unregister_listener(self._on_audit_event)
@@ -75,6 +103,11 @@ class WebPreviewServer:
                 pass
         if self._server is not None:
             self._server.close()
+            clients = dict(self._clients)
+            for task, writer in clients.items():
+                writer.close()
+                task.cancel()
+            await asyncio.gather(*clients, return_exceptions=True)
             try:
                 await self._server.wait_closed()
             except OSError:
@@ -89,59 +122,59 @@ class WebPreviewServer:
             soc = float(payload.get("soc_percent", 80.0))
             charge_state = str(payload.get("charge_state", "IDLE"))
             dev.set_battery(soc_percent=soc, charge_state=charge_state)
-            audit.record_event("inject", f"Battery -> {soc:.1f}% ({charge_state})")
+            audit.record_event("inject", f"电池电量 {soc:.1f}% ({charge_state})")
         elif action == "posture":
             posture = str(payload.get("posture", "STANDING"))
             dev.set_motion(posture=posture, motion="IDLE")
-            audit.record_event("inject", f"Posture -> {posture}")
+            audit.record_event("inject", f"姿态 {posture}")
         elif action == "touch":
             dev.emit_touch()
-            audit.record_event("inject", "Head touch event emitted")
+            audit.record_event("inject", "摸头")
         elif action == "button":
             btn = str(payload.get("button", "SHORT_PRESS"))
             dev.emit_button(btn)
-            audit.record_event("inject", f"Remote button: {btn}")
+            audit.record_event("inject", f"遥控按键 · {btn}")
         elif action == "wakeup":
             word = str(payload.get("word", "小维"))
             doa = int(payload.get("doa_angle", 45))
             dev.emit_speech_wakeup(word=word, doa_angle=doa)
-            audit.record_event("inject", f"Speech wakeup '{word}' (doa={doa}°)")
+            audit.record_event("inject", f"语音唤醒 · {word} · {doa}°")
         elif action == "asr":
             text = str(payload.get("text", "你好"))
             dev.emit_speech_asr(text=text)
             audit.record_event("inject", f"ASR: {text}")
         elif action == "pose":
             dev.emit_pose()
-            audit.record_event("inject", "Human pose event emitted")
+            audit.record_event("inject", "人体姿态")
         elif action == "input_interrupt":
             ep = dev.trigger_input_interrupt()
-            audit.record_event("inject", f"Input interrupt -> {ep}")
+            audit.record_event("inject", f"打断输入 · {ep}")
         elif action == "audio_preempt":
             reason = str(payload.get("reason", "focus_lost"))
             dev.preempt_audio_focus(reason)
-            audit.record_event("inject", f"Audio focus preempted ({reason})")
+            audit.record_event("inject", f"抢占音频 ({reason})")
         elif action == "screen_cover":
             covered = bool(payload.get("covered", not dev.screen_covered))
             dev.set_screen_covered(covered)
-            audit.record_event("inject", f"Screen covered -> {covered}")
+            audit.record_event("inject", f"屏幕遮挡 · {'开启' if covered else '关闭'}")
         elif action == "teleop_preempt":
             reason = str(payload.get("reason", "manual_override"))
             dev.preempt_teleop(reason)
-            audit.record_event("inject", f"Teleop preempted ({reason})")
+            audit.record_event("inject", f"接管遥控 ({reason})")
         elif action == "depth_calib":
             enabled = bool(payload.get("enabled", dev.default_depth_calibration is None))
             dev.set_depth_calibration(self._default_depth_cal_backup if enabled else None)
-            audit.record_event("inject", f"Depth calibration -> {'enabled' if enabled else 'None (degraded)'}")
+            audit.record_event("inject", f"深度标定 · {'已恢复' if enabled else '缺失'}")
         elif action == "depth_distance":
             mm = int(payload.get("distance_mm", 1500))
             dev.set_depth_distance_mm(mm)
-            audit.record_event("inject", f"Depth center -> {mm} mm")
+            audit.record_event("inject", f"中心深度 {mm} mm")
         elif action == "bev_obstacle":
             x_m = float(payload.get("x_m", 1.25))
             y_m = float(payload.get("y_m", 0.05))
             h_m = float(payload.get("height_m", 0.345))
             dev.set_bev_obstacle(x_m, y_m, height_m=h_m)
-            audit.record_event("inject", f"BEV obstacle -> ({x_m:.2f}, {y_m:.2f}) h={h_m:.2f}m")
+            audit.record_event("inject", f"障碍物位置 ({x_m:.2f}, {y_m:.2f}) h={h_m:.2f}m")
         elif action == "source_fault":
             cap = str(payload.get("capability", ""))
             code = payload.get("code")
@@ -158,6 +191,11 @@ class WebPreviewServer:
     def _full_state(self) -> dict[str, Any]:
         snap = self.vpp_host.ui_snapshot()
         snap["gateway_urls"] = dict(self.gateway_urls)
+        snap["http_states"] = {name: self.vpp_host.http_service_state(name) for name in self.gateway_urls}
+        snap["transport"] = self.vpp_host.transport
+        snap["app_version"] = self.vpp_host.app_version
+        obstacles = self.vpp_host.device.world_obstacles
+        snap["obstacle_x_m"] = obstacles[0][0] if obstacles else None
         return snap
 
     async def _send(
@@ -204,8 +242,8 @@ class WebPreviewServer:
                         content_len = int(val)
             body = await asyncio.wait_for(reader.readexactly(content_len), timeout=10.0) if content_len > 0 else b""
 
-            if method == "GET" and path in ("/", "/index.html"):
-                await self._send(writer, 200, "OK", self._html_bytes, "text/html; charset=utf-8")
+            if method == "GET" and path in self._assets:
+                await self._send(writer, 200, "OK", *self._assets[path])
                 return
             if method == "GET" and path == "/api/state":
                 await self._send(writer, 200, "OK", json.dumps(self._full_state(), ensure_ascii=False).encode("utf-8"))
