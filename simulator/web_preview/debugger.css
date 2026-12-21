@@ -148,11 +148,15 @@ header {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+#language {
+  margin-left: auto;
+  padding: 0 7px;
+  height: 32px;
+}
 #connection {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   margin-right: 8px;
   font-size: 13px;
   white-space: nowrap;
@@ -731,6 +735,7 @@ h2 + .switch {
   margin-top: 12px;
 }
 .interrupts button {
+  white-space: normal;
   font-size: 12px;
   padding: 0 4px;
 }
@@ -763,6 +768,14 @@ footer {
   dl {
     gap: 9px;
     margin-top: 12px;
+  }
+}
+@media (max-width: 1150px) {
+  header .crumb {
+    display: none;
+  }
+  .toolbar > button svg {
+    display: none;
   }
 }
 @media (max-width: 1080px) {
@@ -876,6 +889,9 @@ footer {
     max-width: 45%;
     margin-right: auto;
     order: 2;
+  }
+  #language {
+    font-size: 12px;
   }
   #connection {
     margin-right: 0;

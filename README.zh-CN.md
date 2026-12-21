@@ -4,7 +4,7 @@
 
 **面向任意 Coding Agent 与开发者的 VPP 1.0.0 机器人应用开发、仿真与打包工坊。**
 
-**[下载 Windows x64 离线版 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [国内镜像下载](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [版本说明与校验文件](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+**[下载 Windows x64 离线版 (v1.1.1 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip)** · [国内镜像下载](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip) · [版本说明与校验文件](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.1)
 
 [SDK 完整开发指南](docs/guides/vpp-sdk-developer-guide.md) · [实战教程](docs/tutorials/README.zh-CN.md) · [官方示例](examples/README.zh-CN.md) · [Coding Agent 使用指引](docs/agents/README.zh-CN.md) · [本地仿真器说明](simulator/README.zh-CN.md) · [版本兼容矩阵](docs/compatibility.zh-CN.md) · [SDK 离线安装说明](sdk/README.zh-CN.md) · [能力与文档维护规范](CONTRIBUTING.zh-CN.md) · [腾讯 CNB 国内镜像](https://cnb.cool/Vbot/vbot-vpp-studio)
 
@@ -19,7 +19,7 @@
 离线版已内置 Python 和仿真依赖，无需安装 WSL2、Docker 或 Git，也无需管理员权限。
 
 1. 下载上方的 `vbot-vpp-studio-windows-x64.zip`，右键选择「全部解压」，将文件放到可写的本地目录。保留 `runtime` 文件夹。GitHub 自动生成的 `Source code` 压缩包不含运行环境。
-2. 打开解压后的 `vbot-vpp-studio` 文件夹，双击 **启动 VPP Studio.exe**。保持控制台窗口开启，浏览器会打开本地工作区。
+2. 打开解压后的 `vbot-vpp-studio` 文件夹，双击 **VPP Studio.exe**。保持控制台窗口开启，浏览器会打开本地工作区。首次启动默认显示英文，在顶部的 **English** 下拉菜单中选择「简体中文」即可切换。
 3. 点击「环境诊断」，然后创建应用。选择 Device 可启动仿真，选择 Agent 可编写对话技能，也可以同时选择两者。点击「打包校验」后，在 `dist` 中找到 `.vbot` 文件，通过 Vbot 手机 App 安装到机器人。
 
 [Windows 使用与排查指南](docs/windows.zh-CN.md) · [仿真调试台](simulator/web_preview/README.zh-CN.md)

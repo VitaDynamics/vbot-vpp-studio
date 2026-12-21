@@ -224,7 +224,9 @@ class SimulatorPhase2Test(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(st, 200)
                 self.assertIn("text/html", hdr["content-type"])
                 self.assertIn(b"VBOT VPP Studio", body)
-                for asset, mime in [("debugger.js", "text/javascript"), ("debugger.css", "text/css"),
+                self.assertIn(b'<html lang="en">', body)
+                for asset, mime in [("i18n.js", "text/javascript"), ("debugger.js", "text/javascript"),
+                                    ("debugger.css", "text/css"),
                                     ("scene.js", "text/javascript")]:
                     self.assertIn(asset.encode(), body)
                     code, headers, data = await _raw_http("127.0.0.1", ui.port, "GET", "/" + asset)

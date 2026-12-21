@@ -120,12 +120,23 @@ class TestOutput(unittest.TestCase):
         self.assertNotIn(marker, json.dumps(failed))
         self.assertEqual(self.output.read_bytes(), saved)
 
+    def test_windows_instructions_match_the_offline_launcher(self):
+        for doc in ("README.md", "docs/windows.md"):
+            english = (ROOT / doc).read_text(encoding="utf-8")
+            self.assertNotRegex(english, r"[\u3400-\u9fff]")
+            self.assertIn("Build and validate", english)
+            self.assertIn("Diagnostics", english)
+            for path in (doc, doc.replace(".md", ".zh-CN.md")):
+                self.assertIn("**VPP Studio.exe**", (ROOT / path).read_text(encoding="utf-8"))
+        if (ROOT / "runtime/runtime-manifest.json").is_file():
+            self.assertEqual((ROOT / "VPP Studio.exe").read_bytes(), (ROOT / "vpp.exe").read_bytes())
+
     def test_release_rejects_unknown_files_and_changed_sources(self):
         for name in ("docs/local.md", "docs/dev.log", "apps/demo/device/main.py", "README.md"):
             with self.subTest(name=name):
                 data = io.BytesIO()
                 with zipfile.ZipFile(data, "w") as z:
-                    for launcher in ("vpp.exe", "启动 VPP Studio.exe"):
+                    for launcher in ("vpp.exe", "VPP Studio.exe"):
                         z.writestr("vbot-vpp-studio/" + launcher, b"fixture")
                     z.writestr("vbot-vpp-studio/" + name, b"uncommitted")
                 with self.assertRaisesRegex(ValueError, "release file"):

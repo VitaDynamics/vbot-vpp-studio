@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>VPP Studio · 应用工作区</title>
+    <title>VPP Studio · Workspace</title>
     <style>
       :root {
         --ink: #191c20;
@@ -46,6 +46,7 @@
         height: 60px;
       }
       .brand {
+        white-space: nowrap;
         font-size: 19px;
         letter-spacing: -0.65px;
         font-weight: 700;
@@ -57,8 +58,14 @@
         margin-left: 6px;
         font-weight: 550;
       }
-      nav {
+      #language {
         margin-left: auto;
+        font-size: 13px;
+        padding: 6px 8px;
+        cursor: pointer;
+      }
+      nav {
+        flex-wrap: wrap;
       }
       button,
       .action,
@@ -166,7 +173,7 @@
       article,
       .table-head {
         display: grid;
-        grid-template-columns: minmax(170px, 1fr) 145px 86px minmax(450px, 1.65fr);
+        grid-template-columns: minmax(154px, 1fr) 128px 108px minmax(530px, 2.1fr);
         padding: 18px 15px;
         gap: 14px;
         align-items: center;
@@ -267,7 +274,7 @@
       }
       .tools button,
       .tools a {
-        padding: 6px 10px;
+        padding: 6px 8px;
       }
       .tools button:not(.primary) {
         background: transparent;
@@ -454,8 +461,7 @@
       dialog::backdrop {
         background: #131a2044;
       }
-      input,
-      select {
+      input {
         width: 100%;
         margin: 7px 0 18px;
         padding: 10px;
@@ -487,7 +493,7 @@
       }
       #tasks li {
         display: grid;
-        grid-template-columns: 78px minmax(115px, 1fr) 60px minmax(140px, 3fr) auto;
+        grid-template-columns: 78px minmax(115px, 1fr) 74px minmax(140px, 3fr) auto;
         align-items: center;
         gap: 14px;
         border-block-start: 1px solid #ebedef;
@@ -606,7 +612,7 @@
       @media (max-width: 1060px) {
         article,
         .table-head {
-          grid-template-columns: minmax(0, 1fr) 140px 88px;
+          grid-template-columns: minmax(0, 1fr) 140px 114px;
         }
         article .tools {
           grid-column: 1/-1;
@@ -617,13 +623,18 @@
           display: none;
         }
       }
-      @media (max-width: 680px) {
+      @media (max-width: 850px) {
+        .crumb {
+          display: none;
+        }
+      }
+      @media (max-width: 740px) {
         header {
           height: auto;
           flex-wrap: wrap;
         }
         nav {
-          margin: 0;
+          width: 100%;
           gap: 5px;
         }
         .row {
@@ -697,40 +708,44 @@
           <path fill="currentColor" d="M22 2h7L18 23h-7z" /></svg
         >VPP Studio
       </div>
-      <span class="crumb">本地工作区</span>
+      <span class="crumb">Workspace</span>
+      <select id="language" aria-label="Language">
+        <option value="en" lang="en">English</option>
+        <option value="zh-CN" lang="zh-CN">简体中文</option>
+      </select>
       <nav>
-        <button id="diagnose">环境诊断</button><button id="dist">打开产物目录</button
-        ><a class="action" href="/guide" target="_blank" rel="noopener">开发指南 ↗</a>
+        <button id="diagnose">Diagnostics</button><button id="dist">Open builds</button
+        ><a class="action" id="guide" href="/guide" target="_blank" rel="noopener">Guide ↗</a>
       </nav>
     </header>
     <main>
       <div class="row">
-        <h1>应用工程 <small id="count"></small></h1>
-        <input id="search" type="search" placeholder="查找工程名称或 ID" aria-label="查找工程" hidden />
-        <button id="apps">打开工程目录</button><button id="refresh">刷新列表</button
-        ><button class="primary" id="create" hidden>＋ 创建应用</button>
+        <h1>Projects <small id="count"></small></h1>
+        <input id="search" type="search" placeholder="Find a project by name or ID" aria-label="Find a project" hidden />
+        <button id="apps">Open projects</button><button id="refresh">Refresh</button
+        ><button class="primary" id="create" hidden>＋ New app</button>
       </div>
       <section id="projects"></section>
       <section id="tasks" hidden>
         <div class="task-head">
-          <h2>操作记录</h2>
+          <h2>Activity</h2>
           <span id="status" role="status"></span>
         </div>
         <ol id="history"></ol>
         <details id="report" hidden>
-          <summary>详细输出</summary>
+          <summary>Full output</summary>
           <pre id="output"></pre>
         </details>
       </section>
-      <footer>工程保存在 apps，安装包保存在 dist。仿真和测试会在本机执行代码，请仅打开可信工程。</footer>
+      <footer>Projects are saved in apps and packages in dist. Simulations and tests run code on your computer. Only open projects you trust.</footer>
     </main>
     <dialog id="new">
       <form id="form">
-        <h2>创建应用</h2>
+        <h2>New app</h2>
         <div class="compose">
           <div>
             <label class="app-id"
-              >应用 ID<input
+              >App ID<input
                 name="id"
                 autofocus
                 required
@@ -738,56 +753,57 @@
                 pattern="[a-z][a-z0-9_\-]{0,47}"
                 placeholder="photo-album"
                 autocomplete="off"
-                title="小写字母开头，可包含数字、短横线或下划线"
+                title="Start with a lowercase letter. Use lowercase letters, digits, hyphens or underscores."
             /></label>
 
             <fieldset>
-              <legend>应用组件<small>可单选或同时选择</small></legend>
+              <legend>Components<small>Select one or both</small></legend>
               <label class="choice"
                 ><input type="checkbox" id="agent" name="components" value="agent" checked />
-                <span><b>Agent</b>对话技能<small>用自然语言描述大头听到指令后该如何回应。</small></span></label
+                <span><b>Agent</b>Conversation skills<small>Describe how the robot should respond to a request.</small></span></label
               >
               <label class="choice"
                 ><input type="checkbox" id="device" name="components" value="device" checked />
                 <span
-                  ><b>Device</b>设备程序<small>在大头上运行 Python，读取传感器或控制硬件。</small></span
+                  ><b>Device</b>On-robot code<small>Run Python on the robot to read sensors or control hardware.</small></span
                 ></label
               >
             </fieldset>
             <div class="options">
               <label id="linkOption"
-                ><input type="checkbox" id="linkTool" checked />允许 Agent 调用设备程序</label
+                ><input type="checkbox" id="linkTool" checked />Let the agent call the device program</label
               >
-              <label id="pageOption"><input type="checkbox" id="lanPage" />附带局域网状态页</label>
+              <label id="pageOption"><input type="checkbox" id="lanPage" />Include a local network status page</label>
             </div>
           </div>
           <aside class="preview">
-            <h3>工程预览</h3>
+            <h3>Project preview</h3>
             <pre id="files"></pre>
             <p id="result" aria-live="polite"></p>
           </aside>
         </div>
         <div class="tools">
-          <button type="button" id="cancel">取消</button><button class="primary">创建工程</button>
+          <button type="button" id="cancel">Cancel</button><button class="primary">Create project</button>
         </div>
       </form>
     </dialog>
+    <script nonce="__SESSION__" src="/i18n.js"></script>
     <script nonce="__SESSION__">
       const el = (id) => document.getElementById(id);
       const labels = {
-        doctor: '环境诊断',
-        check: '静态检查',
-        build: '打包校验',
-        start: '启动仿真',
-        restart: '重启仿真',
-        test: '运行测试',
-        reveal: '定位安装包',
-        stop: '停止仿真',
-        create: '创建应用',
-        folder: '打开目录',
-        apps: '打开工程目录',
-        dist: '打开产物目录',
-        list: '刷新列表',
+        doctor: 'Diagnostics',
+        check: 'Check',
+        build: 'Build and validate',
+        start: 'Simulate',
+        restart: 'Restart',
+        test: 'Run tests',
+        reveal: 'Show package',
+        stop: 'Stop',
+        create: 'New app',
+        folder: 'Open folder',
+        apps: 'Open projects',
+        dist: 'Open builds',
+        list: 'Refresh',
       };
       async function request(action, data = {}) {
         const response = await fetch('/api', {
@@ -795,9 +811,9 @@
           headers: { 'Content-Type': 'application/json', 'X-VPP-Session': '__SESSION__' },
           body: JSON.stringify({ action, ...data }),
         });
-        if (response.status === 403) throw Error('会话已过期，请刷新页面');
+        if (response.status === 403) throw Error(t('Session expired. Refresh the page.'));
         const result = await response.json();
-        if (!response.ok) throw Error(result.error);
+        if (!response.ok) throw Error(t(result.error));
         return result;
       }
       function element(tag, parent, text, cls = '') {
@@ -816,7 +832,7 @@
         el('pageOption').hidden = !device;
         const linked = agent && device && el('linkTool').checked;
         const page = device && el('lanPage').checked;
-        el('agent').setCustomValidity(agent || device ? '' : '请至少选择一个组件');
+        el('agent').setCustomValidity(agent || device ? '' : t('Select at least one component.'));
         const files = ['manifest.json'];
         if (agent) files.push('agent/skills/' + id.replaceAll('_', '-') + '/SKILL.md');
         if (linked) files.push('contracts/mcp-tools.json');
@@ -831,10 +847,10 @@
               files.map((f, i) => (i === files.length - 1 ? '└─ ' : '├─ ') + f).join('\n');
         el('result').textContent = !device
           ? agent
-            ? '编辑 SKILL.md 后可直接打包。'
-            : '请至少选择一个组件。'
-          : (linked ? '已包含只读工具，Agent 可通过它查询应用版本。' : '可在调试台仿真设备程序。') +
-            (page ? '安装后可在局域网内查看电量。' : '');
+            ? t('Edit SKILL.md, then build the package.')
+            : t('Select at least one component.')
+          : (linked ? t('A read-only tool lets the agent check the app version.') : t('You can simulate the device program in the debugger.')) +
+            (page ? ' ' + t('View the battery level over the local network after installation.') : '');
         return {
           id: form.elements.id.value,
           components: new FormData(form).getAll('components'),
@@ -869,9 +885,9 @@
         button.onclick = async () => {
           try {
             await navigator.clipboard.writeText(getValue());
-            button.textContent = '已复制';
+            button.textContent = t('Copied');
           } catch {
-            button.textContent = '复制失败';
+            button.textContent = t('Copy failed');
           }
           setTimeout(() => {
             button.textContent = label;
@@ -881,51 +897,51 @@
       function inspect(card, item) {
         const panel = element('section', card, '');
         panel.id = 'inspector';
-        panel.setAttribute('aria-label', item.id + ' 工程详情');
+        panel.setAttribute('aria-label', item.id + ' · ' + t('Project details'));
         const line = () => element('div', panel, '', 'line');
         const command = (parent, key) => {
-          element('button', parent, labels[key]).onclick = () => run(key, { id: item.id });
+          element('button', parent, t(labels[key])).onclick = () => run(key, { id: item.id });
         };
         const header = line();
-        element('b', header, '工程目录');
+        element('b', header, t('Project folder'));
         element('span', header, 'apps/' + item.id, 'info');
         if (item.has_tests) command(header, 'test');
         if (item.debug) command(header, 'restart');
         if (item.build) {
           const build = item.build;
           const row = line();
-          element('b', row, '上次打包');
+          element('b', row, t('Last build'));
           const filename = build.output.split(/[\\/]/).pop();
           const size =
             build.bytes >= 1048576
               ? (build.bytes / 1048576).toFixed(2) + ' MiB'
               : (build.bytes / 1024).toFixed(1) + ' KiB';
           element('span', row, filename + ' · ' + size, 'info');
-          copyButton(row, '复制路径', () => build.output);
-          copyButton(row, '复制 SHA-256', () => build.sha256);
+          copyButton(row, t('Copy path'), () => build.output);
+          copyButton(row, t('Copy SHA-256'), () => build.sha256);
           command(row, 'reveal');
         }
         const tested = testResults.get(item.id);
         if (tested && item.has_tests) {
           const row = line();
-          element('b', row, tested.label, tested.cls);
+          element('b', row, t(tested.label), tested.cls);
           element('span', row, tested.time, 'info');
-          copyButton(row, '复制结果', () => tested.output);
+          copyButton(row, t('Copy results'), () => tested.output);
           element('pre', panel, tested.output);
         }
         if (!item.debug && !item.last_status) return;
         const logs = line();
-        element('b', logs, '仿真日志');
+        element('b', logs, t('Simulation log'));
         const runId = element('span', logs, '', 'info');
-        const output = element('pre', panel, '正在读取…', 'log');
-        output.setAttribute('aria-label', '仿真进程输出');
-        copyButton(logs, '复制日志', () => output.textContent);
+        const output = element('pre', panel, t('Loading…'), 'log');
+        output.setAttribute('aria-label', t('Simulation output'));
+        copyButton(logs, t('Copy log'), () => output.textContent);
         const button = element('button', logs, '');
-        button.textContent = '暂停滚动';
+        button.textContent = t('Pause scrolling');
         let paused = false;
         button.onclick = () => {
           paused = !paused;
-          button.textContent = paused ? '继续滚动' : '暂停滚动';
+          button.textContent = paused ? t('Resume scrolling') : t('Pause scrolling');
           if (!paused) output.scrollTop = output.scrollHeight;
         };
         panel.refresh = async () => {
@@ -934,18 +950,18 @@
           try {
             const info = await request('logs', { id: item.id });
             if (!panel.isConnected) return;
-            if (!busy && Boolean(item.debug) !== (info.status === '仿真中')) {
+            if (!busy && Boolean(item.debug) !== (info.status === 'running')) {
               render(await request('list'));
               return;
             }
-            runId.textContent = [info.run_id?.slice(0, 8), info.status].filter(Boolean).join(' · ');
-            const text = info.lines.join('\n') || (item.debug ? '等待应用输出…' : '本次运行没有应用输出');
+            runId.textContent = [info.run_id?.slice(0, 8), statusText(info.status)].filter(Boolean).join(' · ');
+            const text = info.lines.join('\n') || (item.debug ? t('Waiting for app output…') : t('No output for this run'));
             if (output.textContent !== text) {
               output.textContent = text;
               if (!paused) output.scrollTop = output.scrollHeight;
             }
           } catch (err) {
-            runId.textContent = '日志读取失败 · ' + err.message;
+            runId.textContent = t('Could not read the log') + ' · ' + err.message;
           } finally {
             loadingLogs = false;
           }
@@ -962,7 +978,14 @@
         if (el('noResults')) el('noResults').hidden = rows.some((row) => !row.hidden);
       }
       el('search').oninput = search;
+      let projects = null;
+      function statusText(status) {
+        const [code, value] = status.split(' · ');
+        const names = { running: 'Running', stopped: 'Stopped', idle: 'Not started', failed: 'Start failed', exited: 'Exited' };
+        return [t(names[code] || code), value].filter(Boolean).join(' · ');
+      }
       function render(items) {
+        projects = items;
         if (!items.some((item) => item.id === expanded)) expanded = null;
         const root = el('projects');
         root.replaceChildren();
@@ -977,13 +1000,13 @@
         } else {
           el('new').append(form);
           const heading = element('div', root, '', 'table-head');
-          for (const label of ['工程名称', '组件', '状态', '操作']) element('span', heading, label);
+          for (const label of [t('Project'), t('Components'), t('Status'), t('Actions')]) element('span', heading, label);
         }
         for (const item of items) {
           const card = element('article', root, '');
           const name = element('button', card, '', 'name');
           name.setAttribute('aria-expanded', expanded === item.id);
-          name.title = '展开或收起工程详情';
+          name.title = t('Show or hide project details');
           name.onclick = () => {
             const open = expanded === item.id;
             const prev = el('inspector');
@@ -999,29 +1022,29 @@
           };
           mark(name, item.components.join('+'));
           const meta = element('span', name, '');
-          element('b', meta, item.title);
+          element('b', meta, item.components.length ? item.title : t(item.title));
           element('small', meta, (item.title === item.id ? '' : item.id + ' · ') + 'v' + item.version);
           const components = item.components.map((c) => (c === 'agent' ? 'Agent' : 'Device')).join(' + ');
           element('span', card, components || '—', 'kind');
           const idle = !components
-            ? '配置错误'
+            ? t('Invalid configuration')
             : item.can_simulate
-              ? '未启动'
+              ? t('Not started')
               : item.components.includes('device')
-                ? '需硬件'
-                : '仅对话';
+                ? t('Hardware required')
+                : t('Agent only');
           element(
             'span',
             card,
-            item.debug ? '仿真中' : item.last_status || idle,
+            item.debug ? t('Running') : item.last_status ? statusText(item.last_status) : idle,
             'status' + (item.debug ? ' live' : ''),
           );
           const tools = element('div', card, '', 'tools');
           function action(key, cls = '') {
-            element('button', tools, labels[key], cls).onclick = () => run(key, { id: item.id });
+            element('button', tools, t(labels[key]), cls).onclick = () => run(key, { id: item.id });
           }
-          function link(title, url) {
-            const a = element('a', tools, title + ' ↗', title === '调试台' ? 'action primary' : 'action');
+          function link(title, url, primary = false) {
+            const a = element('a', tools, title + ' ↗', primary ? 'action primary' : 'action');
             a.href = url;
             a.target = '_blank';
             a.rel = 'noopener';
@@ -1029,47 +1052,57 @@
           action('folder');
           action('check');
           if (item.debug) {
-            if (item.web) link('应用预览', item.web);
-            link('调试台', item.debug);
+            if (item.web) link(t('Preview'), item.web);
+            link(t('Debugger'), item.debug, true);
             action('stop', 'stop');
           } else if (item.can_simulate) action('start', 'primary');
           action('build');
           if (expanded === item.id) inspect(card, item);
         }
-        if (items.length) element('p', root, '没有匹配的工程').id = 'noResults';
+        if (items.length) element('p', root, t('No matching projects')).id = 'noResults';
         search();
       }
       function record(action, data, result, failure) {
         const row = document.createElement('li');
-        const sizes = result.package_stats;
-        let message = String(result.output || result.folder || '');
-        if (action === 'doctor')
-          message = 'Python ' + result.python + ' · ' + result.transport + ' · 打包和校验通过';
-        if (action === 'check' && sizes)
-          message = sizes.files + ' 个文件 · ' + (result.warnings || []).length + ' 条提示';
-        if (action === 'build')
-          message = (result.tests === 'passed' ? '测试通过' : '未提供 tests 目录') + ' · ' + message.split(/[\\/]/).pop();
-        if (action === 'start') message = '仿真已启动，可打开调试台';
-        if (action === 'restart') message = '已重新加载工程，调试台地址保持不变';
-        if (action === 'test') message = testResults.get(data.id).label;
-        if (action === 'stop') message = '仿真已停止';
-        if (action === 'create') message = 'apps/' + data.id;
         const time = new Date().toTimeString().slice(0, 8);
-        const title = [data.id, labels[action]].filter(Boolean).join(' · ');
-        element('time', row, time);
-        element('b', row, title);
-        element('span', row, failure ? '失败' : '完成').dataset.state = failure ? 'error' : 'ok';
-        element('span', row, failure ? '请查看详情' : message, 'message');
+        const testLabel = action === 'test' && testResults.get(data.id)?.label;
         const report = el('report');
         const output = failure || JSON.stringify(result, null, 2);
+        element('time', row, time);
+        const title = element('b', row, '');
+        const outcome = element('span', row, '');
+        outcome.dataset.state = failure ? 'error' : 'ok';
+        const summary = element('span', row, '', 'message');
+        const inspect = element('button', row, '');
+        const heading = () => time + ' · ' + title.textContent + ' · ' + t('Full output');
+        row.localize = () => {
+          let message = String(result.output || result.folder || '');
+          if (action === 'doctor')
+            message = 'Python ' + result.python + ' · ' + result.transport + ' · ' + t('Build and validation passed');
+          if (action === 'check' && result.package_stats)
+            message = t('Files') + ' ' + result.package_stats.files + ' · ' + t('Warnings') + ' ' + (result.warnings || []).length;
+          if (action === 'build')
+            message = t(result.tests === 'passed' ? 'Tests passed' : 'No tests folder') + ' · ' + message.split(/[\\/]/).pop();
+          if (action === 'start') message = t('Simulation started. Open the debugger to inspect it.');
+          if (action === 'restart') message = t('Project reloaded. The debugger URL is unchanged.');
+          if (testLabel) message = t(testLabel);
+          if (action === 'stop') message = t('Simulation stopped');
+          if (action === 'create') message = 'apps/' + data.id;
+          title.textContent = [data.id, t(labels[action])].filter(Boolean).join(' · ');
+          outcome.textContent = t(failure ? 'Failed' : 'Done');
+          summary.textContent = failure ? t('View details') : message;
+          inspect.textContent = t('Details');
+          inspect.setAttribute('aria-label', title.textContent + ' · ' + t('Details'));
+          if (report.activeRow === row) report.querySelector('summary').textContent = heading();
+        };
+        row.localize();
         const show = (open) => {
-          report.querySelector('summary').textContent = time + ' · ' + title + ' · 详细输出';
+          report.activeRow = row;
+          report.querySelector('summary').textContent = heading();
           el('output').textContent = output;
           report.hidden = !open;
           report.open = open;
         };
-        const inspect = element('button', row, '详情');
-        inspect.setAttribute('aria-label', title + '详情');
         inspect.onclick = () => {
           show(true);
           report.scrollIntoView({ block: 'nearest' });
@@ -1088,17 +1121,17 @@
           testResults.set(data.id, {
             output,
             time: new Date().toTimeString().slice(0, 8),
-            label: failed ? '测试失败' : empty ? '未发现测试用例' : '测试完成',
+            label: failed ? 'Tests failed' : empty ? 'No tests found' : 'Tests complete',
             cls: failed ? 'failure' : empty ? '' : 'success',
           });
         }
         const status = el('status'),
           report = el('report');
-        const buttons = document.querySelectorAll('button');
+        const buttons = document.querySelectorAll('button, #language');
         buttons.forEach((b) => (b.disabled = true));
         if (action !== 'list') el('tasks').hidden = false;
         status.dataset.state = 'busy';
-        status.textContent = labels[action] + '中…';
+        status.textContent = t(labels[action]) + '…';
         try {
           const result = await request(action, data);
           if (action === 'create') el('search').value = '';
@@ -1121,10 +1154,10 @@
               /* Show the original failure below. */
             }
           }
-          record(action, data, {}, error.message || '操作失败');
+          record(action, data, {}, error.message || t('Action failed'));
           el('tasks').hidden = false;
           status.dataset.state = 'error';
-          status.textContent = labels[action] + '失败';
+          status.textContent = t(labels[action]) + ' · ' + t('Failed');
           report.scrollIntoView({ block: 'nearest' });
         } finally {
           busy = false;
@@ -1149,6 +1182,16 @@
         dist: 'dist',
       }))
         el(id).onclick = () => run(key);
+      function updateGuide() {
+        el('guide').href = '/guide?lang=' + document.documentElement.lang;
+      }
+      document.addEventListener('vpp-language-change', () => {
+        updateGuide();
+        if (projects && !el('new').open) render(projects);
+        updatePreview();
+        for (const row of el('history').children) row.localize();
+      });
+      updateGuide();
       run('list');
     </script>
   </body>

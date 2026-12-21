@@ -114,7 +114,7 @@ class SimAppProcess:
         await self._wait_ready(timeout=ready_timeout)
 
         self.host.audit.record_event("runtime", f"{self.host.app_id} · {self.host.app_version}")
-        self.console.append(f"studio  {device_cfg['entry']} · 已启动")
+        self.console.append(f"studio  {device_cfg['entry']} · started")
         if self.gateway:
             for route in self.host.http_routes.values():
                 if not await self.gateway.probe_route(route.base_path):
@@ -144,7 +144,7 @@ class SimAppProcess:
             try:
                 line = await stream.readline()
             except ValueError:  # StreamReader discarded an overlong line. Keep draining the child.
-                self.console.append("… 单行输出过长，已截断")
+                self.console.append("… Long line truncated")
                 continue
             if not line:
                 return

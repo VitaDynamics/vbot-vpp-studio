@@ -2,12 +2,14 @@
 
 [English](windows.md) | 中文
 
-**[下载 Windows x64 离线版 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [国内镜像下载](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [版本说明与校验文件](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+**[下载 Windows x64 离线版 (v1.1.1 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip)** · [国内镜像下载](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip) · [版本说明与校验文件](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.1)
 
 ## 使用完整离线包
 
+工作区和仿真调试台首次启动时默认显示英文。在任一页面顶部打开 **English** 下拉菜单，选择「简体中文」。浏览器允许 Cookie 时，两个页面会共用并记住这项设置。切换语言不会重启仿真或改动应用数据。
+
 1. 将 `vbot-vpp-studio-windows-x64.zip` 完整解压到可写的本地文件夹。保留 `runtime` 和其他子目录。无需管理员权限、WSL、Docker、Git 或系统 Python。仓库的源码 ZIP 不含运行环境。
-2. 打开解压后的 `vbot-vpp-studio` 文件夹，双击 **启动 VPP Studio.exe**。保持控制台开启。如果浏览器未自动打开，复制控制台中的本机地址。点击「环境诊断」，检查依赖、仿真通信、图片上传、打包和校验。
+2. 打开解压后的 `vbot-vpp-studio` 文件夹，双击 **VPP Studio.exe**。保持控制台开启。如果浏览器未自动打开，复制控制台中的本机地址。点击「环境诊断」，检查依赖、仿真通信、图片上传、打包和校验。
 3. 输入应用 ID `photo-album`。勾选 Agent 编写对话技能，勾选 Device 运行设备程序，也可同时选择两者。右侧会预览生成的文件。点击「创建工程」。使用编辑器或 Coding Agent 打开整个 Studio 目录，应用代码在 `apps/photo-album`。已有工程可复制到 `apps/<app_id>` 后刷新。
 4. 含 Device 的工程可点击「启动仿真」进入「调试台」。若创建时勾选「附带局域网状态页」，还可从「应用预览」查看状态接口，调整模拟电量后刷新验证。仅含 Agent 时直接进入下一步。修改代码后点击「重启仿真」。仿真与应用测试会在当前用户权限下执行代码，只运行可信工程。
 5. 点击「打包校验」，在 `dist` 找到 `.vbot`。通过 Vbot 手机 App 安装。DEV 和 EDU 用户也可使用设备 CLI，详见[兼容矩阵](compatibility.zh-CN.md)。

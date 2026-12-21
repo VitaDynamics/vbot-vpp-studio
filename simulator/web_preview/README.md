@@ -1,8 +1,10 @@
 # Visual Simulator Debugger (`simulator/web_preview`)
 
-<p align="center">English | <a href="README.zh-CN.md">中文</a></p>
+<p align="center">English | <a href="README.zh-CN.md">Simplified Chinese</a></p>
 
 Zero-dependency, offline-ready browser visual debugger for VPP applications running under `simulator/mock_runtime`.
+
+The debugger starts in English. Use the language menu in the top bar to switch to Simplified Chinese. With cookies enabled, the debugger and workspace remember the same choice in this browser. App output and user input keep their original language.
 
 ## Features
 

@@ -1,10 +1,10 @@
 # VBOT VPP Studio
 
-<p align="center">English | <a href="README.zh-CN.md">中文</a></p>
+<p align="center">English | <a href="README.zh-CN.md">Simplified Chinese</a></p>
 
 **An agent-native studio for designing, simulating, testing, and packaging VPP 1.0.0 robot applications.**
 
-**[Download for Windows x64 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+**[Download for Windows x64 (v1.1.1 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.1)
 
 [Developer Guide](docs/guides/vpp-sdk-developer-guide.md) · [Tutorials](docs/tutorials/README.md) · [Examples](examples/README.md) · [Agent Quickstart](docs/agents/README.md) · [Local Simulator](simulator/README.md) · [Compatibility](docs/compatibility.md) · [SDK Setup](sdk/README.md) · [Contributing Standard](CONTRIBUTING.md) · [CNB Mirror (Mainland China)](https://cnb.cool/Vbot/vbot-vpp-studio)
 
@@ -19,8 +19,8 @@ An agent with terminal and file access can clone this repository and follow [AGE
 The offline bundle includes Python and the simulator dependencies. You do not need WSL2, Docker, Git or administrator access.
 
 1. Download `vbot-vpp-studio-windows-x64.zip` above. Right-click it, choose **Extract All**, and select a writable local folder. Keep the `runtime` folder in place. GitHub’s automatic `Source code` downloads omit the runtime.
-2. Open the extracted `vbot-vpp-studio` folder and double-click **启动 VPP Studio.exe**. Keep the console open while you use the workspace in your browser.
-3. Run diagnostics from the top bar, then create an app. Select Device to run a simulation, Agent to write conversation skills, or both. Choose **打包校验** (build and validate) and install the `.vbot` file from `dist` using the Vbot mobile app.
+2. Open the extracted `vbot-vpp-studio` folder and double-click **VPP Studio.exe**. Keep the console open while you use Studio in your browser. Studio opens in English by default. Use the language menu at the top to switch to Simplified Chinese.
+3. Select **Diagnostics**, then create an app. Select Device to run a simulation, Agent to write conversation skills, or both. Choose **Build and validate** and install the `.vbot` file from `dist` using the Vbot mobile app.
 
 [Windows setup and troubleshooting](docs/windows.md) · [Simulator debugger](simulator/web_preview/README.md)
 

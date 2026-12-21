@@ -43,7 +43,7 @@ class WebPreviewServer:
         self._assets = {
             "/" + name: ((Path(__file__).parent / name).read_bytes(), mime + "; charset=utf-8")
             for name, mime in (("index.html", "text/html"), ("debugger.js", "text/javascript"),
-                               ("scene.js", "text/javascript"), ("debugger.css", "text/css"))
+                               ("i18n.js", "text/javascript"), ("scene.js", "text/javascript"), ("debugger.css", "text/css"))
         }
         self._assets["/babo.mesh"] = (Path(__file__).with_name("babo.mesh").read_bytes(),
                                       "application/octet-stream")
@@ -76,7 +76,7 @@ class WebPreviewServer:
         for queue in self._sse_queues:
             while not queue.empty():
                 queue.get_nowait()
-        self._on_audit_event({"kind": "runtime", "summary": "应用已重启"})
+        self._on_audit_event({"kind": "runtime", "summary": "App restarted"})
 
     async def start(self) -> "WebPreviewServer":
         self.vpp_host.audit.register_listener(self._on_audit_event)
@@ -122,59 +122,60 @@ class WebPreviewServer:
             soc = float(payload.get("soc_percent", 80.0))
             charge_state = str(payload.get("charge_state", "IDLE"))
             dev.set_battery(soc_percent=soc, charge_state=charge_state)
-            audit.record_event("inject", f"电池电量 {soc:.1f}% ({charge_state})")
+            audit.record_event("inject", f"Battery · {soc:.1f}% ({charge_state})")
         elif action == "posture":
             posture = str(payload.get("posture", "STANDING"))
             dev.set_motion(posture=posture, motion="IDLE")
-            audit.record_event("inject", f"姿态 {posture}")
+            audit.record_event("inject", f"Posture · {posture}")
         elif action == "touch":
             dev.emit_touch()
-            audit.record_event("inject", "摸头")
+            audit.record_event("inject", "Head tap")
         elif action == "button":
             btn = str(payload.get("button", "SHORT_PRESS"))
             dev.emit_button(btn)
-            audit.record_event("inject", f"遥控按键 · {btn}")
+            audit.record_event("inject", f"Remote · {btn}")
         elif action == "wakeup":
             word = str(payload.get("word", "小维"))
             doa = int(payload.get("doa_angle", 45))
             dev.emit_speech_wakeup(word=word, doa_angle=doa)
-            audit.record_event("inject", f"语音唤醒 · {word} · {doa}°")
+            label = f"Wake word · {word}" if "word" in payload else "Wake word"
+            audit.record_event("inject", f"{label} · {doa}°")
         elif action == "asr":
             text = str(payload.get("text", "你好"))
             dev.emit_speech_asr(text=text)
             audit.record_event("inject", f"ASR: {text}")
         elif action == "pose":
             dev.emit_pose()
-            audit.record_event("inject", "人体姿态")
+            audit.record_event("inject", "Body pose")
         elif action == "input_interrupt":
             ep = dev.trigger_input_interrupt()
-            audit.record_event("inject", f"打断输入 · {ep}")
+            audit.record_event("inject", f"Interrupt · {ep}")
         elif action == "audio_preempt":
             reason = str(payload.get("reason", "focus_lost"))
             dev.preempt_audio_focus(reason)
-            audit.record_event("inject", f"抢占音频 ({reason})")
+            audit.record_event("inject", f"Cut audio · {reason}")
         elif action == "screen_cover":
             covered = bool(payload.get("covered", not dev.screen_covered))
             dev.set_screen_covered(covered)
-            audit.record_event("inject", f"屏幕遮挡 · {'开启' if covered else '关闭'}")
+            audit.record_event("inject", f"Screen cover · {'On' if covered else 'Off'}")
         elif action == "teleop_preempt":
             reason = str(payload.get("reason", "manual_override"))
             dev.preempt_teleop(reason)
-            audit.record_event("inject", f"接管遥控 ({reason})")
+            audit.record_event("inject", f"Take over · {reason}")
         elif action == "depth_calib":
             enabled = bool(payload.get("enabled", dev.default_depth_calibration is None))
             dev.set_depth_calibration(self._default_depth_cal_backup if enabled else None)
-            audit.record_event("inject", f"深度标定 · {'已恢复' if enabled else '缺失'}")
+            audit.record_event("inject", f"Depth calibration · {'Restored' if enabled else 'Missing'}")
         elif action == "depth_distance":
             mm = int(payload.get("distance_mm", 1500))
             dev.set_depth_distance_mm(mm)
-            audit.record_event("inject", f"中心深度 {mm} mm")
+            audit.record_event("inject", f"Center depth · {mm} mm")
         elif action == "bev_obstacle":
             x_m = float(payload.get("x_m", 1.25))
             y_m = float(payload.get("y_m", 0.05))
             h_m = float(payload.get("height_m", 0.345))
             dev.set_bev_obstacle(x_m, y_m, height_m=h_m)
-            audit.record_event("inject", f"障碍物位置 ({x_m:.2f}, {y_m:.2f}) h={h_m:.2f}m")
+            audit.record_event("inject", f"Obstacle position · ({x_m:.2f}, {y_m:.2f}) h={h_m:.2f}m")
         elif action == "source_fault":
             cap = str(payload.get("capability", ""))
             code = payload.get("code")

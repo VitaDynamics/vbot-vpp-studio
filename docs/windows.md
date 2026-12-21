@@ -1,16 +1,18 @@
 # Windows x64 quickstart
 
-English | [中文](windows.zh-CN.md)
+English | [Simplified Chinese](windows.zh-CN.md)
 
-**[Download for Windows x64 (v1.1.0 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.0/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.0)
+**[Download for Windows x64 (v1.1.1 · ZIP)](https://github.com/VitaDynamics/vbot-vpp-studio/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip)** · [Mirror in mainland China](https://cnb.cool/Vbot/vbot-vpp-studio/-/releases/download/v1.1.1/vbot-vpp-studio-windows-x64.zip) · [Release notes and checksum](https://github.com/VitaDynamics/vbot-vpp-studio/releases/tag/v1.1.1)
 
 ## Offline distribution
 
+The workspace and simulator start in English. To switch to Simplified Chinese, use the language menu at the top of either page. Your browser saves this preference for both pages when cookies are enabled. Switching languages leaves running simulations and app data intact.
+
 1. Extract the entire `vbot-vpp-studio-windows-x64.zip` to a writable local directory. Keep all subdirectories including `runtime`. No administrator access, WSL, Docker, Git or system Python is required. The repository source ZIP omits the runtime.
-2. Open the extracted `vbot-vpp-studio` folder and double-click **启动 VPP Studio.exe** or run `.\vpp.exe studio`. Keep the console open. If the browser does not open automatically, use the loopback URL printed there. Run diagnostics to check dependencies, simulator communication, image transfer, packaging and validation.
+2. Open the extracted `vbot-vpp-studio` folder and double-click **VPP Studio.exe** or run `.\vpp.exe studio`. Keep the console open. If the browser does not open automatically, use the loopback URL printed there. Select **Diagnostics** to check dependencies, simulator communication, image transfer, packaging and validation.
 3. Enter `photo-album` as the application ID. Select Agent for conversation skills, Device for on-robot Python, or both. Review the file tree and create the project. Open the entire workspace in your editor or coding agent. Edit files in `apps/photo-album`. To import an existing project, copy it to `apps/<app_id>` and refresh the list.
 4. For projects with Device, start simulation and open the debugger. If you included a LAN status page, change the simulated battery level and refresh the status endpoint in the app preview. For Agent alone, skip to the next step. Restart the simulation after edits. Only run trusted projects. Simulation and app tests execute code with your user privileges.
-5. Build and validate the app. Take the `.vbot` from `dist` and install through the Vbot mobile app. DEV and EDU owners may also use the device CLI. See [compatibility](compatibility.md).
+5. Choose **Build and validate**. Take the `.vbot` from `dist` and install through the Vbot mobile app. DEV and EDU owners may also use the device CLI. See [compatibility](compatibility.md).
 6. Stop the simulator and press Ctrl+C in the console to quit. When upgrading, extract to a fresh directory and copy your apps and archives.
 
 The project list supports search by name or ID when multiple projects exist. Use the session history to check recent actions and inspect the output of each action. The [debugger](../simulator/web_preview/README.md) can filter events and export reports.

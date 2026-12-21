@@ -122,7 +122,7 @@ def copy_workspace(dest, commit="HEAD"):
     for required in ("vpp.py", "sdk/requirements-studio.lock", "tools/packager/privacy.py",
                      "simulator/mock_runtime/workspace.py", "simulator/mock_runtime/reporting.py",
                      "simulator/web_preview/debugger.js", "simulator/web_preview/debugger.css",
-                     "simulator/web_preview/scene.js", "simulator/web_preview/babo.mesh",
+                     "simulator/web_preview/i18n.js", "simulator/web_preview/scene.js", "simulator/web_preview/babo.mesh",
                      "simulator/web_preview/NOTICE", "tools/cli/components.py",
                      "tools/cli/starters/device.py", "tools/cli/starters/linked.py", "tools/cli/starters/combined.py",
                      "tools/cli/verify.py", "tools/cli/studio.html", "tools/cli/run_app_tests.py", "tools/packager/file_ops.py",
@@ -140,7 +140,7 @@ def audit_archive(archive, sources):
     """Check the actual ZIP against the selected sources before promotion."""
     expected = dict(sources)
     root = "vbot-vpp-studio/"
-    launchers = {"vpp.exe", "启动 VPP Studio.exe"}
+    launchers = {"vpp.exe", "VPP Studio.exe"}
     with zipfile.ZipFile(archive) as package:
         for entry in package.infolist():
             if entry.is_dir():
@@ -176,7 +176,7 @@ def main():
         subprocess.run([sys.executable, "-m", "ziglang", "cc", "-target", "x86_64-windows-gnu",
                         "-municode", "-Os", "-s", str(dest / "tools/windows/launcher.c"),
                         "-o", str(dest / "vpp.exe")], check=True)
-        shutil.copyfile(dest / "vpp.exe", dest / "启动 VPP Studio.exe")
+        shutil.copyfile(dest / "vpp.exe", dest / "VPP Studio.exe")
         archive = shutil.make_archive(str(Path(tmp) / "studio"), "zip", tmp, dest.name)
         audit_archive(archive, sources)
         Path(archive).replace(args.output)

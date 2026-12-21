@@ -44,7 +44,7 @@ jobs:
       - run: python vpp.py test
       - name: Verify battery changes through the LAN gateway and package the app
         run: python vpp.py verify examples/battery-board --delivery-report dist/battery-delivery.json
-      - name: Check automatic updates in a mobile Chromium viewport
+      - name: Check mobile updates and Studio language switching in Chromium
         if: matrix.python == '3.13'
         env:
           PYTHONPATH: ${{ github.workspace }}/Studio 工作区/.vpp/browser
@@ -52,6 +52,7 @@ jobs:
           python -m pip install --target .vpp/browser playwright==1.66.1
           python -m playwright install --only-shell chromium
           python vpp.py test-app examples/battery-board --pattern browser_battery.py
+          python -c "import subprocess, vpp; subprocess.check_call([str(vpp.prepare()), 'tests/browser_language.py'])"
       - run: python vpp.py verify examples/skydive-cockpit --output dist/cockpit.vbot
 
   bootstrap:
@@ -103,7 +104,7 @@ jobs:
           Expand-Archive vbot-vpp-studio-windows-x64.zip -DestinationPath '中文 路径'
           Set-Location '中文 路径/vbot-vpp-studio'
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          .\vpp.exe doctor
+          & '.\VPP Studio.exe' doctor
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           .\vpp.exe test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

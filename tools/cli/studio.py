@@ -13,7 +13,7 @@ import sys
 import webbrowser
 
 from starlette.applications import Starlette
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
 from starlette.routing import Route
 import uvicorn
 
@@ -32,10 +32,10 @@ class Workspace:
 
     def project(self, name):
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9_-]{0,47}", name):
-            raise ValueError("请输入有效的应用 ID")
+            raise ValueError("Enter a valid app ID.")
         path = self.root / "apps" / name
         if path.resolve() != path:
-            raise ValueError("工作区不支持链接目录")
+            raise ValueError("Linked project folders are not supported.")
         return path
 
     def projects(self):
@@ -49,12 +49,12 @@ class Workspace:
                 selected = [key for key in ("agent", "device") if key in components]
                 if not isinstance(components, dict) or not selected or any(
                         not isinstance(components[c], dict) for c in selected):
-                    raise ValueError("缺少应用组件")
+                    raise ValueError("Missing app components.")
                 item = dict(id=name, title=data.get("display", {}).get("name", name),
                             version=data["version"], components=selected,
                             can_simulate="device" in selected and not components["device"].get("executables"))
             except (ValueError, OSError, TypeError, KeyError, AttributeError):
-                item = dict(id=name, title="请检查应用目录和 manifest.json", version="?", components=[], can_simulate=False)
+                item = dict(id=name, title="Check the app folder and manifest.json.", version="?", components=[], can_simulate=False)
             item["has_tests"] = (manifest.parent / "tests").is_dir()
             if name in self.builds:
                 item["build"] = self.builds[name]
@@ -98,15 +98,15 @@ class Workspace:
         if sim and sim.process.returncode is not None:
             self.running.pop(name)
             await sim.stop()
-            self.remember_logs(name, sim, f"已退出 · {sim.process.returncode}")
+            self.remember_logs(name, sim, f"exited · {sim.process.returncode}")
 
     async def launch(self, path, restart):
         name = path.name
         previous = self.running.get(name)
         if restart and not previous:
-            raise ValueError("仿真已停止，请重新启动")
+            raise ValueError("The simulation has stopped. Start it again.")
         if previous and not restart:
-            raise ValueError("仿真已启动，请刷新列表")
+            raise ValueError("The simulation is running. Refresh the list.")
         # Keep the current process if the edited project fails preflight.
         await self.cli("check", str(path))
         sim = SimAppProcess(path, enable_ui=not previous)
@@ -123,7 +123,7 @@ class Workspace:
         except BaseException:
             if preview:
                 await preview.stop()
-            self.remember_logs(name, sim, "启动失败")
+            self.remember_logs(name, sim, "failed")
             raise
         self.running[name] = sim
         self.last_logs.pop(name, None)
@@ -132,12 +132,12 @@ class Workspace:
     def artifact(self, name):
         info = self.builds.get(name)
         if not info:
-            raise ValueError("请先打包校验")
+            raise ValueError("Build and validate the app first.")
         path = Path(info["output"])
         if (path.parent != self.root / "dist" or path.suffix != ".vbot" or
                 path.resolve() != path or not path.is_file()):
             self.builds.pop(name)
-            raise ValueError("安装包已移动或删除，请重新打包")
+            raise ValueError("The package was moved or deleted. Build it again.")
         return path
 
     async def action(self, body):
@@ -157,7 +157,7 @@ class Workspace:
                 components = body.get("components")
                 if not isinstance(components, list) or not components or any(
                         key not in ("agent", "device") for key in components):
-                    raise ValueError("请选择应用组件")
+                    raise ValueError("Select the app components.")
                 flags = [flag for key, flag in (("lan_page", "--lan-page"), ("agent_tool", "--agent-tool"))
                          if body.get(key) is True]
                 return await self.cli("new-app", name, "--components", *components, *flags)
@@ -165,13 +165,13 @@ class Workspace:
             if action == "logs":
                 sim = self.running.get(name)
                 if sim:
-                    return {"status": "仿真中", "lines": list(sim.console), "run_id": sim.host.run_id}
-                return self.last_logs.get(name, {"status": "未启动", "lines": []})
+                    return {"status": "running", "lines": list(sim.console), "run_id": sim.host.run_id}
+                return self.last_logs.get(name, {"status": "idle", "lines": []})
             if action == "stop":
                 sim = self.running.pop(name, None)
                 if sim:
                     await sim.stop()
-                    self.remember_logs(name, sim, "已停止")
+                    self.remember_logs(name, sim, "stopped")
                 return {"stopped": name}
             if action == "reveal":
                 package = self.artifact(name)
@@ -183,7 +183,7 @@ class Workspace:
                     subprocess.Popen(["xdg-open", str(package.parent)])
                 return {"output": str(package)}
             if not (path / "manifest.json").is_file():
-                raise ValueError("应用缺少 manifest.json")
+                raise ValueError("The app is missing manifest.json.")
             if action == "test":
                 return await self.cli("test-app", str(path))
             if action == "check":
@@ -196,7 +196,7 @@ class Workspace:
             if action in ("start", "restart"):
                 return await self.launch(path, action == "restart")
             if action != "folder":
-                raise ValueError("未知操作")
+                raise ValueError("Unknown action.")
         if sys.platform == "win32":
             os.startfile(path)
         else:
@@ -207,8 +207,12 @@ class Workspace:
         if request.headers.get("host") != self.address:
             return PlainTextResponse("Invalid host", 403)
         if request.method == "GET":
+            if request.url.path == "/i18n.js":
+                return FileResponse(self.root / "simulator/web_preview/i18n.js", media_type="text/javascript",
+                                    headers={"Cache-Control": "no-store"})
             if request.url.path == "/guide":
-                return PlainTextResponse((self.root / "docs/windows.zh-CN.md").read_text(encoding="utf-8"))
+                guide = "windows.zh-CN.md" if request.query_params.get("lang") == "zh-CN" else "windows.md"
+                return PlainTextResponse((self.root / "docs" / guide).read_text(encoding="utf-8"))
             html = Path(__file__).with_name("studio.html").read_text(encoding="utf-8")
             return HTMLResponse(html.replace("__SESSION__", self.token), headers={
                 "Cache-Control": "no-store", "X-Frame-Options": "DENY",
@@ -228,6 +232,7 @@ class Workspace:
 
     def app(self):
         return Starlette(routes=[Route("/", self.handle), Route("/guide", self.handle),
+                                 Route("/i18n.js", self.handle),
                                  Route("/api", self.handle, methods=["POST"])])
 
     async def close(self):

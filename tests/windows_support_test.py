@@ -140,6 +140,14 @@ class LoopbackTest(unittest.IsolatedAsyncioTestCase):
             ui.project("../dist")
         transport = httpx.ASGITransport(app=ui.app())
         async with httpx.AsyncClient(transport=transport, base_url=f"http://{address}") as client:
+            html = (await client.get("/")).text
+            self.assertIn('<html lang="en">', html)
+            self.assertIn('/i18n.js', html)
+            self.assertIn('Build and validate', (await client.get("/i18n.js")).text)
+            for query, guide in (("", "windows.md"), ("?lang=other", "windows.md"),
+                                 ("?lang=zh-CN", "windows.zh-CN.md")):
+                response = await client.get("/guide" + query)
+                self.assertEqual(response.text, (ROOT / "docs" / guide).read_text(encoding="utf-8"))
             self.assertEqual((await client.get("/", headers={"host": "example.org"})).status_code, 403)
             self.assertEqual((await client.post("/api", json={"action": "list"})).status_code, 403)
             response = await client.post("/api", json={"action": "list"}, headers={
@@ -240,7 +248,7 @@ class ComponentProjectTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get(second["web"] + "api/status")).json()["route_state"], "ready")
         await ui.action(dict(action="stop", id=name))
         log = await ui.action(dict(action="logs", id=name))
-        self.assertEqual(log["status"], "已停止")
+        self.assertEqual(log["status"], "stopped")
         self.assertNotIn("stdout  first run", log["lines"])
         self.assertTrue(log["lines"])
         tests = path / "tests"

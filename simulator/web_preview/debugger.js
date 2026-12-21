@@ -53,16 +53,19 @@ for (const tab of document.querySelectorAll('#panels button')) {
 }
 let state,
   error = '',
+  errorDetail = '',
   links = '',
   displayedImage;
-function warn(message) {
-  error = message;
+function warn(key, detail = '') {
+  error = key;
+  errorDetail = detail;
+  const message = [t(key), detail].filter(Boolean).join(' · ');
   $('alert').textContent = [message, ...(state?.warnings || [])].filter(Boolean).join(' · ');
   $('alert').hidden = !$('alert').textContent;
 }
 function connection(on) {
   $('gwLinks').hidden = !on;
-  $('connection').textContent = on ? '仿真已连接' : '连接已断开，重试中';
+  $('connection').textContent = on ? t('Connected') : t('Disconnected. Retrying…');
   $('connection').classList.toggle('live', on);
   document.querySelectorAll('.controls button,.controls input').forEach((el) => (el.disabled = !on));
 }
@@ -80,7 +83,7 @@ async function inject(payload) {
     if (payload.action === 'bev_obstacle') refreshMap();
     return true;
   } catch (e) {
-    warn('输入未生效 · ' + e.message);
+    warn('Input failed', e.message);
     return false;
   }
 }
@@ -142,28 +145,35 @@ $('expand').onclick = async () => {
   try {
     await $('display').requestFullscreen();
   } catch {
-    warn('浏览器不支持全屏显示');
+    warn('Full screen is unavailable in this browser.');
   }
 };
 
 // Filtering and clearing are local to this view. The exported audit remains complete.
 const kinds = {
-  runtime: '应用',
+  runtime: 'App',
   http: 'HTTP',
-  inject: '手动输入',
-  scenario: '场景',
-  operation: '动作',
-  screen: '屏幕',
-  teleop: '遥控',
-  tts: '语音',
+  inject: 'Manual input',
+  scenario: 'Scenario',
+  operation: 'Action',
+  screen: 'Display',
+  teleop: 'Teleop',
+  tts: 'Speech',
 };
 let paused = false,
+  pausedEvents = null,
   clearedAt = 0,
   lastLog = '';
+function eventSummary(ev) {
+  if (ev.kind !== 'inject') return ev.summary;
+  const [label, ...values] = ev.summary.split(' · ');
+  if (label === 'Depth calibration' || label === 'Screen cover') values[0] = t(values[0]);
+  return [t(label), ...values].join(' · ');
+}
 function timeline() {
-  if (!state || paused) return;
+  if (!state || (paused && lastLog)) return;
   const filter = $('filter').value;
-  const list = state.timeline.filter((ev) => {
+  const list = (pausedEvents || state.timeline).filter((ev) => {
     const group = ['http', 'runtime'].includes(ev.kind)
       ? 'system'
       : ['inject', 'scenario'].includes(ev.kind)
@@ -183,8 +193,8 @@ function timeline() {
     const stamp = date.toTimeString().slice(0, 8) + '.' + String(date.getMilliseconds()).padStart(3, '0');
     for (const [tag, value] of [
       ['time', stamp],
-      ['strong', kinds[ev.kind] || ev.kind],
-      ['span', ev.summary],
+      ['strong', t(kinds[ev.kind] || ev.kind)],
+      ['span', eventSummary(ev)],
     ]) {
       const cell = document.createElement(tag);
       cell.textContent = value;
@@ -195,18 +205,20 @@ function timeline() {
   if (!nodes.length) {
     const message = document.createElement('p');
     message.className = 'placeholder';
-    message.textContent = filter ? '没有匹配的事件' : '等待新事件';
+    message.textContent = filter ? t('No matching events') : t('Waiting for events');
     nodes.push(message);
   }
+  const scroll = log.scrollTop;
   log.replaceChildren(...nodes);
-  log.scrollTop = log.scrollHeight;
+  log.scrollTop = paused ? scroll : log.scrollHeight;
 }
 function setPaused(enabled) {
+  if (enabled !== paused) pausedEvents = enabled ? state?.timeline || [] : null;
   paused = enabled;
   const button = $('pause');
   button.replaceChildren();
   addIcon(button, paused ? 'play' : 'pause');
-  button.title = paused ? '继续滚动' : '暂停滚动';
+  button.title = paused ? t('Resume scrolling') : t('Pause scrolling');
   button.setAttribute('aria-label', button.title);
   timeline();
 }
@@ -226,22 +238,22 @@ function screenInfo() {
   const image = local ? sample : liveImage;
   const badge = $('screenBadge');
   badge.textContent = local
-    ? '本地试放'
+    ? t('Local preview')
     : screen?.covered
-      ? '已遮挡'
+      ? t('Covered')
       : !image.hidden
-        ? '显示中'
+        ? t('Active')
         : state?.expression
-          ? '系统表情'
-          : '待机';
+          ? t('System expression')
+          : t('Idle');
   badge.parentElement.classList.toggle(
     'active',
     !local && !screen?.covered && (!image.hidden || !!state?.expression),
   );
   const meta = $('screenMeta');
   meta.hidden = image.hidden || !image.complete || !image.naturalWidth;
-  const sizing = image.style.objectFit === 'cover' ? '居中裁剪' : '完整显示';
-  meta.textContent = '原图 ' + image.naturalWidth + ' × ' + image.naturalHeight + ' · ' + sizing;
+  const sizing = image.style.objectFit === 'cover' ? t('Center crop') : t('Fit image');
+  meta.textContent = t('Original') + ' ' + image.naturalWidth + ' × ' + image.naturalHeight + ' · ' + sizing;
   $('sampleTools').hidden = !local;
 }
 function fitSample(crop) {
@@ -258,12 +270,17 @@ function endSample() {
   $('imageError').hidden = true;
   screenInfo();
 }
+function imageError(message) {
+  const node = $('imageError');
+  node.dataset.message = message;
+  node.textContent = t(message);
+  node.hidden = false;
+}
 function tryImage(file) {
   if (!file) return;
   endSample();
   if (!['image/png', 'image/jpeg', 'image/gif'].includes(file.type) || file.size > 32 * 1024 ** 2) {
-    $('imageError').textContent = '请使用不超过 32 MiB 的 PNG、JPEG 或 GIF。';
-    $('imageError').hidden = false;
+    imageError('Use a PNG, JPEG or GIF up to 32 MiB.');
     return;
   }
   sampleURL = URL.createObjectURL(file);
@@ -273,8 +290,7 @@ function tryImage(file) {
 }
 sample.onerror = () => {
   endSample();
-  $('imageError').textContent = '图片解码失败，请检查文件。';
-  $('imageError').hidden = false;
+  imageError('Could not decode the image. Check the file.');
 };
 sample.onload = liveImage.onload = screenInfo;
 $('tryImage').onclick = () => $('imageFile').click();
@@ -306,7 +322,7 @@ function renderScreen(s) {
   }
   liveImage.hidden = !image;
   $('screenOverlay').hidden = !!image;
-  $('screenText').textContent = s.expression?.name || '等待画面';
+  $('screenText').textContent = s.expression?.name || t('Waiting for an image');
   $('cover').hidden = !screen.covered;
   screenInfo();
 }
@@ -321,7 +337,7 @@ function render(s) {
       if (s.http_states[name] !== 'ready') continue;
       const a = document.createElement('a');
       a.className = 'button';
-      a.textContent = services.length === 1 ? '应用预览' : name;
+      a.textContent = services.length === 1 ? t('Preview') : name;
       a.href = url;
       a.target = '_blank';
       a.rel = 'noopener';
@@ -330,21 +346,21 @@ function render(s) {
     }
   }
   $('appBadge').textContent = s.app_id;
-  $('session').textContent = 'Run ' + s.run_id.slice(0, 8);
+  $('session').textContent = t('Run') + ' ' + s.run_id.slice(0, 8);
   $('transport').textContent = s.transport === 'tcp' ? 'TCP · 127.0.0.1' : 'Unix socket';
   $('readyBadge').textContent = services.length
-    ? services.map(([name]) => name + ' · ' + s.http_states[name]).join('  ')
+    ? services.map(([name]) => name + ' · ' + t(s.http_states[name])).join('  ')
     : 'v' + s.app_version;
   $('report').download = s.app_id + '-report.json';
-  warn(error);
+  warn(error, errorDetail);
   const light = s.ear_light;
   const rgb = [light.red, light.green, light.blue].join(', ');
   $('earRing').style.background = light.mode === 'OFF' ? '' : 'rgb(' + rgb + ')';
-  $('earMode').textContent = light.mode === 'OFF' ? '关闭' : light.mode + ' · ' + rgb;
+  $('earMode').textContent = light.mode === 'OFF' ? t('Off') : light.mode + ' · ' + rgb;
   $('actName').textContent = s.action ? s.action.name + ' · ' + s.action.components : '—';
   $('exprName').textContent = s.expression?.name || '—';
   $('headPos').textContent = 'P ' + s.head.pitch.toFixed(2) + '  Y ' + s.head.yaw.toFixed(2);
-  $('ttsBox').textContent = s.last_tts?.text || '暂无语音';
+  $('ttsBox').textContent = s.last_tts?.text || t('No speech yet');
   renderScreen(s);
   for (const update of sliders) update(s);
   document.querySelectorAll('[data-action="posture"]').forEach((button) => {
@@ -353,7 +369,7 @@ function render(s) {
   document.querySelector('[data-action="screen_cover"]').setAttribute('aria-checked', s.screen.covered);
   document.querySelector('[data-action="depth_calib"]').setAttribute('aria-checked', !s.depth.calibrated);
   $('depthInfo').textContent =
-    '中心深度 ' + s.depth.distance_mm + ' mm' + (s.depth.calibrated ? '' : ' · 未标定');
+    t('Center depth') + ' ' + s.depth.distance_mm + ' mm' + (s.depth.calibrated ? '' : ' · ' + t('Uncalibrated'));
   $('px').textContent = s.robot_pose.x.toFixed(2);
   $('py').textContent = s.robot_pose.y.toFixed(2);
   $('yaw').textContent = ((s.robot_pose.yaw * 180) / Math.PI).toFixed(1);
@@ -382,9 +398,13 @@ function adjustZoom(value) {
 function reset(top = !view.bev) {
   Object.assign(view, { panX: 0, panY: 0, azimuth: 0.5, elevation: 0.3, top });
   $('topView').setAttribute('aria-pressed', top);
-  $('topView').textContent = top ? '3D' : '俯视';
-  $('gesture').textContent = top ? '拖动平移 · 滚轮缩放' : '拖动旋转 · 右键平移 · 滚轮缩放';
+  viewLabels();
   adjustZoom(1);
+}
+function viewLabels() {
+  const top = view.top;
+  $('topView').textContent = top ? '3D' : t('Top view');
+  $('gesture').textContent = top ? t('Drag to pan · Scroll to zoom') : t('Drag to rotate · Right-drag to pan · Scroll to zoom');
 }
 function selectView(bev) {
   view.bev = bev;
@@ -450,10 +470,10 @@ async function refreshMap() {
     const res = await fetch('./api/bev');
     if (!res.ok) throw Error(res.status);
     scene.setGrid(await res.json());
-    if (error.startsWith('地图读取失败')) warn('');
+    if (error === 'Could not load the map') warn('');
     draw();
   } catch (e) {
-    warn('地图读取失败 · ' + e.message);
+    warn('Could not load the map', e.message);
   } finally {
     fetching = false;
   }
@@ -464,8 +484,16 @@ loadRobot()
     scene.parts = parts;
     draw();
   })
-  .catch((e) => warn('模型加载失败 · ' + e.message));
+  .catch((e) => warn('Could not load the model', e.message));
 new ResizeObserver(draw).observe(canvas);
+document.addEventListener('vpp-language-change', () => {
+  connection($('connection').classList.contains('live'));
+  links = lastLog = '';
+  viewLabels();
+  setPaused(paused);
+  if (!$('imageError').hidden) imageError($('imageError').dataset.message);
+  if (state) render(state);
+});
 connection(false);
 const stream = new EventSource('./api/stream');
 stream.onmessage = (e) => {
@@ -475,7 +503,7 @@ stream.onmessage = (e) => {
   if (changed) {
     clearedAt = 0;
     lastLog = '';
-    error = '';
+    error = errorDetail = '';
     endSample();
     setPaused(false);
   }
