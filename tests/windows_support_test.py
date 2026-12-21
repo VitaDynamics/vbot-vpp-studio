@@ -53,15 +53,27 @@ class LoopbackTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(second.audit.ready_called)
             for server in first._servers:
                 self.assertEqual(server.sockets[0].getsockname()[0], "127.0.0.1")
-            # A stalled handshake should be released on shutdown.
-            reader, writer = await asyncio.open_connection("127.0.0.1", ports["broker.sock"])
-        try:
-            self.assertEqual(await asyncio.wait_for(reader.read(), 3), b"")
-        finally:
-            writer.close()
-            await writer.wait_closed()
-        self.assertFalse(first._servers)
-        self.assertFalse(first._bg_tasks)
+        for host in (first, second):
+            self.assertFalse(host._servers)
+            self.assertFalse(host._bg_tasks)
+
+    async def test_shutdown_closes_stalled_handshake(self):
+        handshake_started = asyncio.Event()
+
+        class ObservedHost(MockVppHost):
+            async def _serve_client(self, handler, reader, writer):
+                handshake_started.set()
+                await super()._serve_client(handler, reader, writer)
+
+        async with ObservedHost(transport="tcp") as host:
+            reader, writer = await asyncio.open_connection("127.0.0.1", host.runtime.ports["broker.sock"])
+            self.addAsyncCleanup(writer.wait_closed)
+            self.addCleanup(writer.close)
+            # connect() can finish before accept(). Leave the accepted client waiting for its token.
+            await asyncio.wait_for(handshake_started.wait(), 2)
+        self.assertEqual(await asyncio.wait_for(reader.read(), 3), b"")
+        self.assertFalse(host._servers)
+        self.assertFalse(host._bg_tasks)
 
     async def test_image_stream_and_mapped_media_path(self):
         async with MockVppHost(transport="tcp") as host:
