@@ -122,6 +122,7 @@
       "kind": "control",
       "requires": [],
       "sdk_entry": "robot.actions / expression / ear_light / motion",
+      "recommended_for": "robot.motion.head(pitch, yaw, ...) takes radians in the robot's frame. Positive pitch looks down, negative pitch looks up. Positive yaw turns left, negative yaw turns right. (0, 0) centers the head.",
       "recipe": "recipes/01-actions-expression-earlight/recipe.py",
       "guide_section": "3.2"
     },

@@ -506,13 +506,14 @@ if __name__ == "__main__":
 | `await robot.ear_light.set(task_id, context, *, red, green, blue, brightness=255, speed=1, mode="FIXEDCOLOR", duration_ms=10000, operation_id=None)` | RGB/亮度 `0..255`；`0 < speed <= 10`；`mode`: `FIXEDCOLOR` / `BREATHING` / `GRADIENT` / `FLASHING` / `CIRCLEANDFLASH` / `PULSE`；`duration_ms`: `1..600000` | `Operation` |
 | `await robot.motion.stand(task_id, context, *, operation_id=None)` | 触发安全站立 | `Operation` |
 | `await robot.motion.lie_down(task_id, context, *, operation_id=None)` | 触发安全趴下 | `Operation` |
-| `await robot.motion.head(pitch, yaw, task_id, context, *, duration_ms=1000, operation_id=None)` | `pitch` / `yaw`: 弧度制，范围 `[-1.57, 1.57]`；`duration_ms`: `1..600000` | `Operation` |
+| `await robot.motion.head(pitch, yaw, task_id, context, *, duration_ms=1000, operation_id=None)` | 以机器人自身为准，`pitch` 低头为正、抬头为负，`yaw` 左转为正、右转为负。两轴均用弧度，范围 `[-1.57, 1.57]`。`duration_ms` 为 `1..600000` | `Operation` |
 | `await op.status()` / `await op.wait(timeout=605)` / `await op.cancel(timeout=8)` | `Operation` 实例方法；`wait` 轮询直至 `completed` 或 `cancelled`，`failed` 抛 `OPERATION_FAILED`，超时抛 `OPERATION_TIMEOUT` | 状态 `dict`（含 `task_id`、`operation_id`、`state`、`error_category`） |
 | `await robot.watch_input(task_id, context)` | 将 `task_id` 登记为已接纳麦克风/遥控输入的打断目标（最多等待 5 s 就绪，否则 `INPUT_NOT_READY`） | 输入观测状态 `dict`（含 `ready`、`epoch`、`active`、`error`） |
 | `await robot.input_state(context)` | 查询当前输入观测器的 `ready` / `epoch` / `active` | 输入观测状态 `dict` |
 | `await robot.cancel_task(task_id, ctx)` | 取消该 `task_id` 下全部动作、表情、耳灯与音频并确认清理；取消后该 `task_id` **永久不可复用** | 含 `state`（`stopped`/`played`/`absent`）、`task_id`、`unreconciled` |
 
 > **关键注意事项**：
+> - `motion.head` 的前两个参数依次是 `(pitch, yaw)`。抬头用 `(-0.15, 0.0)`，低头用 `(0.15, 0.0)`，向左看用 `(0.0, 0.15)`，向右看用 `(0.0, -0.15)`，回中用 `(0.0, 0.0)`。面对机器人时，它的左侧在你的右手边。
 > - `task_id` 与 `operation_id` 均须为 **32 位小写十六进制字符串**（推荐 `uuid.uuid4().hex`）。同一 `operation_id` 重试时参数必须完全一致，否则报 `REQUEST_CONFLICT`。
 > - 取消 `await op.wait()` 的 Python 协程**不会**取消机器人远端动作，必须显式调用 `await op.cancel()` 或 `await robot.cancel_task()`。
 > - 仅在用户明确要求且环境安全时触发 `stand()` / `lie_down()`，不要为了播放音频自动起身。
@@ -662,7 +663,7 @@ async def run_celebration_show(robot: Robot, ctx: CallContext, duration_ms: int 
                 else:
                     raise
         else:
-            # 无可用动作预设时演示头部角度控制（弧度制）
+            # 无可用动作预设时，让机器人低头 0.15 弧度，左右回中
             ops.append(await robot.motion.head(
                 0.15, 0.0, task_id, ctx, duration_ms=1500,
             ))

@@ -33,10 +33,11 @@ MOVE_PRESETS: dict[str, dict[str, Any]] = {
     "strafe_right": {"label": "STRAFE RIGHT", "vx": 0.0, "vy": -0.38, "wz": 0.0, "duration_ms": 800},
 }
 
+# (pitch, yaw, label) in radians. Positive pitch looks down, positive yaw looks to the robot's left.
 HEAD_PRESETS: dict[str, tuple[float, float, str]] = {
     "center": (0.0, 0.0, "HEAD CENTER"),
-    "up": (0.28, 0.0, "HEAD UP"),
-    "down": (-0.22, 0.0, "HEAD DOWN"),
+    "up": (-0.28, 0.0, "HEAD UP"),
+    "down": (0.22, 0.0, "HEAD DOWN"),
     "left": (0.0, 0.45, "HEAD LEFT"),
     "right": (0.0, -0.45, "HEAD RIGHT"),
 }

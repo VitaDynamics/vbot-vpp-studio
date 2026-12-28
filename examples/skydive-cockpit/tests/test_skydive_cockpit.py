@@ -108,9 +108,19 @@ class SkydiveCockpitTest(unittest.TestCase):
                     self.assertEqual(r_act.status_code, 200, r_act.text)
                     self.assertTrue(r_act.json()["ok"])
 
-                    r_head = await client.post(gw + "api/head", json={"direction": "left"}, headers=hdr)
-                    self.assertEqual(r_head.status_code, 200, r_head.text)
-                    self.assertTrue(r_head.json()["ok"])
+                    for direction, pitch, yaw in (
+                        ("up", -0.28, 0.0),
+                        ("down", 0.22, 0.0),
+                        ("left", 0.0, 0.45),
+                        ("right", 0.0, -0.45),
+                        ("center", 0.0, 0.0),
+                    ):
+                        with self.subTest(direction=direction):
+                            r_head = await client.post(gw + "api/head", json={"direction": direction}, headers=hdr)
+                            self.assertEqual(r_head.status_code, 200, r_head.text)
+                            self.assertTrue(r_head.json()["ok"])
+                            self.assertEqual(r_head.json()["result"]["state"], "completed")
+                            self.assertEqual(sim.host.device.active_head, {"pitch": pitch, "yaw": yaw})
 
                     r_tts = await client.post(gw + "api/speak", json={"text": "Hello from Skydive!"}, headers=hdr)
                     self.assertEqual(r_tts.status_code, 200, r_tts.text)

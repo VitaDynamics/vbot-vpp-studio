@@ -27,6 +27,7 @@ async def run_show(robot: Robot, ctx: CallContext, duration_ms: int = 5000) -> d
                     ops.append(await robot.actions.play(name, task_id, ctx, components="motion"))
                 else:
                     raise
+        # Look down 0.1 rad with yaw centered. Negative pitch looks up.
         ops.append(await robot.motion.head(0.1, 0.0, task_id, ctx, duration_ms=1000))
         results = await asyncio.gather(*(op.wait(timeout=10) for op in ops))
         cur_in = await robot.input_state(CallContext.new())
