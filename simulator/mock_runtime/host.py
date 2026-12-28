@@ -172,6 +172,7 @@ class MockVppHost:
         self._event_epoch: int = 0
         self._event_channels: dict[int, dict[str, Any]] = {}
         self._subscriptions: dict[str, dict[str, Any]] = {}
+        self._power_heartbeat: asyncio.Task | None = None
         self._binary_streams: dict[str, dict[str, Any]] = {}
         self._telemetry: dict[str, dict[str, Any]] = {}
         self._last_jpeg_at: float = 0.0
@@ -525,6 +526,12 @@ class MockVppHost:
         if method == "runtime.ready":
             self.audit.ready_called = True
             return {"state": "ready", "run_id": self.run_id}
+        if method == "system.set_power_saving":
+            self._require_cap("system.power_control.v1")
+            if set(params) != {"enabled"} or type(params["enabled"]) is not bool:
+                raise _SimError("BAD_REQUEST", "enabled must be a boolean")
+            self.device.power_saving_request = params["enabled"]
+            return {}
         if method == "runtime.service_state":
             self._require_cap("services.http.v1")
             self._require_cap("services.http.state.v1")
@@ -1560,6 +1567,20 @@ class MockVppHost:
                 )
         return float(max_hz)
 
+    def _ensure_power_heartbeat(self) -> None:
+        if self._power_heartbeat is None or self._power_heartbeat.done():
+            self._power_heartbeat = self._spawn(self._publish_power_heartbeats())
+
+    async def _publish_power_heartbeats(self) -> None:
+        cap = "system.power_state.v1"
+        while True:
+            await asyncio.sleep(1)
+            if not self.device._subscribers.get(cap):
+                return
+            current = self.device.get_state_record(cap)
+            if current is not None and cap not in self.device.unavailable_sources:
+                self.device.set_power_saving(current["value"]["in_power_saving"])
+
     async def _handle_data_control(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
         if action == "discover":
             self._require_cap("device.data.v1")
@@ -1611,12 +1632,30 @@ class MockVppHost:
             rec = self.device.get_state_record(cap)
             if rec is None:
                 raise _SimError("NO_DATA", f"no data available for {cap}")
+            if cap == "system.power_state.v1" and (
+                now_ns() - rec["host_received_monotonic_ns"] > params.get("max_age_ms", 2000) * 1_000_000
+            ):
+                # A snapshot can be the only consumer. Wait for a fresh heartbeat or transition.
+                changed = asyncio.Event()
+                def on_update(_record):
+                    changed.set()
+                self.device.register_data_listener(cap, on_update)
+                self._ensure_power_heartbeat()
+                try:
+                    await asyncio.wait_for(changed.wait(), params.get("timeout_ms", 2000) / 1000)
+                except asyncio.TimeoutError:
+                    raise _SimError("STALE_DATA", f"no fresh sample for {cap}") from None
+                finally:
+                    self.device.unregister_data_listener(cap, on_update)
+                rec = self.device.get_state_record(cap)
             meta = {k: v for k, v in rec.items() if k != "value"}
             return {"value": rec["value"], "metadata": meta}
 
         if action == "query":
             cap = params.get("capability", "")
             self._require_data_cap(cap, is_stream=False)
+            if self._by_id.get(cap, {}).get("kind") == "state":
+                raise _SimError("INVALID_OPERATION", f"{cap} is a state source, use data.get or data.subscribe")
             if cap == "system.firmware_version.motor.v1":
                 ids = params.get("arguments", {}).get("ids", [])
                 versions = (
@@ -1637,6 +1676,8 @@ class MockVppHost:
             cap = params.get("capability", "")
             self._require_data_cap(cap, is_stream=False)
             max_hz = self._validate_max_hz(cap, params.get("max_hz"))
+            if cap == "system.power_state.v1":
+                max_hz = None  # Deliver transitions between heartbeats without pacing.
             active_subs = sum(1 for s in self._subscriptions.values() if not s["closed"])
             if active_subs >= self.max_run_subscriptions:
                 raise _SimError("RESOURCE_EXHAUSTED", "run receive-session quota reached")
@@ -1708,7 +1749,9 @@ class MockVppHost:
 
             # For state capabilities, immediately deliver the latest cached snapshot
             info = self._by_id.get(sub["capability"], {})
-            if info.get("kind") == "state":
+            if sub["capability"] == "system.power_state.v1":
+                self._ensure_power_heartbeat()
+            elif info.get("kind") == "state":
                 cached = self.device.get_state_record(sub["capability"])
                 if cached is not None:
                     on_record(cached)

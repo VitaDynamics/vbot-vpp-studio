@@ -9,6 +9,8 @@ English | [中文](CHANGELOG.zh-CN.md)
 - Added a Windows x64 offline bundle, browser workspace, `dev` and `build` commands, loopback simulator transport and portable packaging. See [Windows setup](docs/windows.md).
 - Aligned HTTP service states with the device gateway. Combine Agent and Device components, search projects and inspect action history in the workspace. The debugger adds a quadruped model, a 3D obstacle map and event filters.
 - Preview images and manual slide changes on the 854×480 landscape screen. Inspect logs, restart a simulation, run tests independently and locate built packages from the workspace.
+- Device apps use device local time on supported hosts. Check daily totals and remove duplicate manual offsets when upgrading.
+- Added `system.power_state.v1` for snapshots through `robot.data.get` and periodic updates through `robot.system.watch_power_saving()`. `robot.system.set_power_saving(enabled)` has separate permission. See the simulator and [examples](recipes/11-timezone-and-power/README.md).
 
 ## 1.0.0 (2026-12-07)
 

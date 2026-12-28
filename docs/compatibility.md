@@ -12,6 +12,10 @@ One VPP Python SDK version can remain compatible across multiple robot system so
 | --- | --- | --- | --- | --- |
 | **`v1.0.0`** (`1.0.0`) | `1.0.0` | **`V1.7.0`** | `python310-s100-v1` (Device) / `agent-content-v1` (Skill-only) | `.vbot` (VPP 1.0.0) |
 
+### Device local time and power saving
+
+These additions require a platform build that includes them. The version table alone does not guarantee support. Existing Device apps use device local time on their next start after the platform upgrade. Review manual offsets, scheduled jobs and daily totals. Named zones depend on the system time zone database. Power state supports snapshots through `robot.data.get` and subscriptions through `robot.system.watch_power_saving()`. Changing power mode requires separate permission. See [the example](../recipes/11-timezone-and-power/README.md).
+
 ## Product SKUs (`MAX` / `DEV` / `EDU`)
 
 | Product SKU | Device SSH Login & `/opt/vita/vpp_cli` | VPP App Deployment Channel |

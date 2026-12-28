@@ -14,3 +14,4 @@ Reusable, tested reference patterns by capability domain:
 - [`08-s100-vpu-h265-decode`](08-s100-vpu-h265-decode/README.md) — Direct S100 Hardware VPU H.265 Decoding (`codec.vpu.v1`) ([`recipe.py`](08-s100-vpu-h265-decode/recipe.py))
 - [`09-teleop-joystick-control`](09-teleop-joystick-control/README.md) — Normalized Joystick Teleop (`robot.teleop.v1`) ([`recipe.py`](09-teleop-joystick-control/recipe.py))
 - [`10-bev-map-and-depth-streams`](10-bev-map-and-depth-streams/README.md) — Read-Only BEV Occupancy Grid & Rectified Depth Streams (`perception.bev_map.v1`, `perception.depth.v1`) ([`recipe.py`](10-bev-map-and-depth-streams/recipe.py))
+- [`11-timezone-and-power`](11-timezone-and-power/README.md) — Local time, power state subscriptions and sensor sampling ([`recipe.py`](11-timezone-and-power/recipe.py))
